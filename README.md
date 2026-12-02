@@ -31,6 +31,32 @@ WeasyPrint needs the Pango library:
 
 All fonts are bundled in `fonts/`; nothing needs installing system-wide.
 
+## From `duas.adoc` to PDF
+
+```bash
+python adoc_to_json.py data/duas.adoc --out data/duas.json    # 1. adoc -> JSON
+python build.py --data data/duas.json                         # 2. JSON -> output/book.pdf
+python build.py --data data/duas.json --style both            #    colour + black & white
+```
+
+What the converter and template do with your adoc:
+
+* **Contents page** lists every section (`==`), sub-section (`===`) and sub-sub-section (`====`) with page numbers.
+  Sections become numbered chapters (1, 2, 3 ...), duas are numbered 4.1, 4.2 ... inside their chapter,
+  and the running header shows the current chapter name.
+* **References** are expanded with the same abbreviation list as `abbreviation-replacer.js`
+  (`SAB 744` -> *Sahih al-Bukhari 744*, `(T)` -> *(Tahajjud)*, `(N)` -> *(Nafl Prayer)*) and grouped per book.
+  The `.Title` lines (context, grading) are shown above the sources, long commentary below them in small
+  type, and URLs as a list of links. To change the list, edit `SOURCES` in `adoc_to_json.py`.
+* **Word-by-word**: rows that carry a transliteration `ar (translit) - bn` are shown as single words with the
+  transliteration under the Arabic; the phrase row that follows them (`ar - bn - en`) is shown as the
+  meaning of that phrase under the grid. Separators `-`, en dash and em dash are all understood.
+* Duas without word-by-word data show the plain Arabic text (Quran verses use the Amiri Quran font).
+* `NOTE:` lines under a heading become a note box under that heading; other `NOTE:` lines go above the dua.
+* `--layout page` puts every dua on its own page instead of letting them flow inside a chapter.
+* `cover.jpg` in `assets/` is used as the full-bleed cover of the colour book; the black & white book
+  uses the line-art cover so it prints cleanly.
+
 ## Options
 
 | Command | What it does |
@@ -41,6 +67,7 @@ All fonts are bundled in `fonts/`; nothing needs installing system-wide.
 | `--to-json FILE` | Also save the loaded data as JSON (convert Markdown to JSON) |
 | `--grid inline` | Use the inline-block word grid instead of flexbox (same look, most predictable) |
 | `--lang en` | Show only these translation languages, e.g. `en` or `en,bn` |
+| `--layout flow\|page` | `flow` (default): duas follow each other inside a chapter. `page`: one dua per page |
 | `--keep-html` | Also save the intermediate HTML next to the PDF (debugging only) |
 
 ## Markdown format
@@ -144,7 +171,8 @@ and `assets/logo-bw.svg` with your own logo. The B&W rules live in `templates/st
 
 ## Customising the look
 
-* `templates/style.css`: colours are the four variables at the top (`--ink`, `--accent`, `--line`, `--tint`).
+* `templates/style.css`: the palette is sampled from `assets/cover.jpg` and lives in the variables at the
+  top (`--ink`, `--accent`, `--leaf`, `--sage`, `--line`, `--tint`, `--paper`).
 * `assets/logo.svg` and `assets/logo-bw.svg`: replace with your own logo (colour and black versions).
 * The cover artwork is a placeholder SVG inside `templates/book.html`. Replace it with your own.
 
@@ -160,6 +188,25 @@ fonts/ assets/      bundled fonts and the logo
 tests/              python tests/test_parser.py  (checks book.md == book.json)
 output/             generated PDFs go here
 ```
+
+### Extra JSON fields used by the adoc data
+
+`section`, `subsection`, `subsubsection` on a dua (chapter structure), `source_type` (`quran` / `hadith`),
+`heading_notes`, `transliteration`; on a line: `text` (plain Arabic instead of a word grid) and `phrase`
+(`{"en": ..., "bn": ...}` meaning of the words above it); on a word: `tr` (transliteration);
+and `reference` as an object:
+
+```json
+"reference": {
+  "labels":   [{"text": "Weak", "lang": "en"}],
+  "sources":  [{"name": "Sahih al-Bukhari", "abbr": "SAB", "numbers": ["7499", "1120"]}],
+  "other":    ["Muwatta Malik Book 51, Hadith 1743 (No Grade)"],
+  "comments": [{"text": "...", "lang": "en"}],
+  "links":    ["https://..."]
+}
+```
+
+A plain string `"reference": "Quran 1:1"` still works (used by the Markdown samples).
 
 ## Important: the sample data
 

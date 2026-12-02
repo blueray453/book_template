@@ -7,11 +7,19 @@
   <link rel="stylesheet" href="style.css">
   {% if extra_css %}<link rel="stylesheet" href="{{ extra_css }}">{% endif %}
 </head>
-<body>
+<body class="layout-{{ layout }}">
+
+{# ---- paragraphs of one text field; value may be a string or a list of strings ---- #}
+{% macro paras(value, cls) -%}
+  {%- if value is string -%}<p class="{{ cls }}">{{ value }}</p>
+  {%- else -%}{%- for v in value -%}<p class="{{ cls }}">{{ v }}</p>{%- endfor -%}{%- endif -%}
+{%- endmacro %}
 
 <!-- ================= COVER ================= -->
-<section class="cover">
-{% if style_name == 'bw' %}
+<section class="cover{% if cover_image %} cover-img{% endif %}"
+         {% if cover_image %}style="background-image: url('{{ cover_image }}')"{% endif %}>
+{% if not cover_image %}
+  {% if style_name == 'bw' %}
   <svg class="cover-art" viewBox="0 0 210 297" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
     <rect x="9" y="9" width="192" height="279" fill="none" stroke="#000" stroke-width="0.6"/>
     <rect x="11.5" y="11.5" width="187" height="274" fill="none" stroke="#000" stroke-width="0.25"/>
@@ -21,11 +29,11 @@
     <path d="M9 270 C60 254 110 275 170 264 C185 261 195 260 201 261" fill="none" stroke="#000" stroke-width="0.6"/>
   </svg>
   {% else %}
-    <svg class="cover-art" viewBox="0 0 210 297" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
-    <circle cx="150" cy="150" r="30" fill="#fbe3d3"/>
-    <path d="M0 215 C40 195 80 205 120 215 C160 225 190 205 210 200 L210 297 L0 297 Z" fill="#e8a98c"/>
-    <path d="M0 245 C50 225 100 250 150 240 C175 235 195 228 210 230 L210 297 L0 297 Z" fill="#cf8268"/>
-    <path d="M0 275 C60 258 110 280 170 268 C190 264 200 262 210 264 L210 297 L0 297 Z" fill="#8c5240"/>
+  <svg class="cover-art" viewBox="0 0 210 297" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="150" cy="150" r="30" fill="#e6ecd9"/>
+    <path d="M0 215 C40 195 80 205 120 215 C160 225 190 205 210 200 L210 297 L0 297 Z" fill="#a0bc8a"/>
+    <path d="M0 245 C50 225 100 250 150 240 C175 235 195 228 210 230 L210 297 L0 297 Z" fill="#83a16d"/>
+    <path d="M0 275 C60 258 110 280 170 268 C190 264 200 262 210 264 L210 297 L0 297 Z" fill="#587544"/>
   </svg>
   {% endif %}
   <div class="cover-text">
@@ -34,6 +42,7 @@
     {% if meta.subtitle %}<div class="subtitle">{{ meta.subtitle }}</div>{% endif %}
   </div>
   {% if meta.tagline %}<div class="tagline">{{ meta.tagline }}</div>{% endif %}
+{% endif %}
   <span class="hidden-strings">{{ meta.running_title }}</span>
   <span class="hidden-org">{{ meta.org }}</span>
 </section>
@@ -42,31 +51,52 @@
 <section class="toc">
   <h2 class="toc-title">Contents</h2>
   <ul>
-  {% for d in duas %}
-    <li><a href="#dua-{{ loop.index }}"><span class="num">1.{{ loop.index }}</span><span class="ttl">{{ d.title }}</span></a></li>
+  {% for t in toc %}
+    <li class="toc-{{ t.level }}"><a href="#{{ t.id }}">{% if t.num %}<span class="num">{{ t.num }}</span>{% endif %}<span class="ttl">{{ t.title }}</span></a></li>
   {% endfor %}
   </ul>
 </section>
 
-<!-- ================= DUAS ================= -->
+<!-- ================= BODY ================= -->
+<div class="matter">
 {% for d in duas %}
-<section class="dua" id="dua-{{ loop.index }}">
-  <h2 class="dua-title"><span class="num">1.{{ loop.index }}</span> {{ d.title }}</h2>
+  {% for h in d._heads %}
+  <div class="head-{{ h.level }}{% if h.level == 1 %} chapter{% endif %}" id="{{ h.id }}">
+    {% if h.level == 1 %}
+      <h1 class="chapter-title"><span class="chapter-num">{{ h.num }}</span><span class="chapter-name">{{ h.title }}</span></h1>
+    {% elif h.level == 2 %}
+      <h2 class="sub-title">{{ h.title }}</h2>
+    {% else %}
+      <h3 class="subsub-title">{{ h.title }}</h3>
+    {% endif %}
+    {% if h.notes %}
+    <div class="note heading-note">
+      {% for n in h.notes if n.lang in languages or n.lang == 'en' %}<p class="tr-{{ n.lang }}">{{ n.text }}</p>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+<article class="dua{% if d.source_type == 'quran' %} quran{% endif %}" id="{{ d._id }}">
+  <header class="dua-head">
+    {% if d.section %}<span class="dua-num">{{ d._num }}</span><span class="dua-rule"></span>
+    {% else %}<h2 class="dua-title"><span class="num">{{ d._num }}</span> {{ d.title }}</h2>{% endif %}
+  </header>
 
   {% if d.intro %}
   <div class="note">
-    {% for lang in languages if d.intro[lang] %}
-      <p class="tr-{{ lang }}">{{ d.intro[lang] }}</p>
-    {% endfor %}
+    {% for lang in languages if d.intro[lang] %}{{ paras(d.intro[lang], 'tr-' ~ lang) }}{% endfor %}
   </div>
   {% endif %}
 
   {% for line in d.lines %}
   <div class="line">
+    {% if line.words %}
     <div class="words {{ grid_class }}" dir="rtl">
       {% for w in line.words %}
       <div class="word">
         <div class="ar" lang="ar">{{ w.ar }}</div>
+        {% if w.tr %}<div class="tl">{{ w.tr }}</div>{% endif %}
         {% if w.en or w.bn %}
         <div class="gloss">
           {% for lang in languages if w[lang] %}
@@ -77,6 +107,16 @@
       </div>
       {% endfor %}
     </div>
+    {% elif line.text %}
+    <p class="arabic-flow" dir="rtl" lang="ar">{{ line.text }}</p>
+    {% endif %}
+
+    {% if line.phrase %}
+    <div class="phrase">
+      {% for lang in languages if line.phrase[lang] %}<span class="tr-{{ lang }}">{{ line.phrase[lang] }}</span>{% endfor %}
+    </div>
+    {% endif %}
+
     {% if line.translation %}
     <div class="note">
       {% for lang in languages if line.translation[lang] %}
@@ -87,9 +127,38 @@
   </div>
   {% endfor %}
 
-  {% if d.reference %}<p class="ref">{{ d.reference }}</p>{% endif %}
-</section>
+  {% if d.transliteration %}
+  <div class="translit"><span class="translit-head">Transliteration</span>{{ d.transliteration }}</div>
+  {% endif %}
+
+  {% if d.reference is string %}
+    <p class="ref">{{ d.reference }}</p>
+  {% elif d.reference %}
+  {% set r = d.reference %}
+  <div class="reference">
+    <div class="ref-head">Reference</div>
+    {% for lab in r.labels if lab.lang in languages or lab.lang == 'en' %}
+      <p class="ref-label tr-{{ lab.lang }}">{{ lab.text }}</p>
+    {% endfor %}
+    {% if r.sources or r.other %}
+    <ul class="ref-sources">
+      {% for s in r.sources %}
+      <li><span class="src">{{ s.name }}</span> <span class="nums">{{ s.numbers | join(", ") }}</span></li>
+      {% endfor %}
+      {% for o in r.other %}<li>{{ o }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% for c in r.comments if c.lang in languages or c.lang == 'en' %}
+      <p class="ref-comment tr-{{ c.lang }}">{{ c.text }}</p>
+    {% endfor %}
+    {% if r.links %}
+    <p class="ref-links">{% for u in r.links %}<a href="{{ u }}">{{ u }}</a>{% endfor %}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</article>
 {% endfor %}
+</div>
 
 <!-- ================= ABOUT ================= -->
 {% if about %}

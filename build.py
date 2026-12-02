@@ -11,6 +11,7 @@ build.py - render a book (JSON or Markdown) into a PDF with WeasyPrint.
     python build.py --lang en                    # English only (hide Bangla)
     python build.py --data my.md --out my.pdf
     python build.py --keep-html                  # also save the intermediate HTML (debugging)
+    python build.py --layout page                # one dua per page (default: duas flow on)
 """
 import argparse
 import json
@@ -49,6 +50,48 @@ def load_data(path):
     raise SystemExit(f"error: unsupported data format '{suffix}' (use .json or .md)")
 
 
+def build_structure(duas):
+    """Add numbering and headings to the duas and return the table of contents.
+
+    Data with `section` fields (e.g. from adoc_to_json.py) gets chapters / sub-chapters and
+    a TOC made of those headings.  Data without them (Markdown samples) keeps the old
+    behaviour: one TOC line per dua.
+    """
+    toc = []
+    if not any(d.get("section") for d in duas):
+        for i, d in enumerate(duas, 1):
+            d["_id"], d["_num"], d["_heads"] = f"dua-{i}", f"1.{i}", []
+            toc.append({"level": 1, "num": f"1.{i}", "title": d.get("title", ""), "id": d["_id"]})
+        return toc
+
+    sec_no = dua_no = 0
+    last = (object(), object(), object())
+    for i, d in enumerate(duas, 1):
+        s, ss, sss = d.get("section"), d.get("subsection"), d.get("subsubsection")
+        notes = {}
+        for n in d.get("heading_notes", []):
+            notes.setdefault(n["level"], []).append(n)
+        heads = []
+        if s != last[0]:
+            sec_no += 1
+            dua_no = 0
+            last = (s, object(), object())
+            heads.append({"level": 1, "title": s, "id": f"sec-{sec_no}", "num": str(sec_no)})
+        if ss and ss != last[1]:
+            last = (last[0], ss, object())
+            heads.append({"level": 2, "title": ss, "id": f"sub-{i}", "num": ""})
+        if sss and sss != last[2]:
+            last = (last[0], last[1], sss)
+            heads.append({"level": 3, "title": sss, "id": f"subsub-{i}", "num": ""})
+        for h in heads:
+            h["notes"] = notes.get(h["level"], [])
+            toc.append({k: h[k] for k in ("level", "num", "title", "id")})
+        dua_no += 1
+        d["_id"], d["_heads"] = f"dua-{i}", heads
+        d["_num"] = f"{sec_no}.{dua_no}"
+    return toc
+
+
 def output_path(out_arg, style, multiple):
     """Work out where a given style's PDF goes."""
     default_name = STYLES[style][2]
@@ -60,7 +103,7 @@ def output_path(out_arg, style, multiple):
     return out
 
 
-def build_one(data, languages, grid, style, out, keep_html):
+def build_one(data, languages, grid, style, out, keep_html, layout="flow"):
     extra_css, logo_file, _ = STYLES[style]
 
     logo = ASSETS / logo_file
@@ -72,9 +115,14 @@ def build_one(data, languages, grid, style, out, keep_html):
         loader=FileSystemLoader(str(TEMPLATES)),
         autoescape=select_autoescape(["html"]),
     )
+    toc = build_structure(data["duas"])
+    cover = ASSETS / "cover.jpg"
     html = env.get_template("book.html").render(
         meta=data["meta"],
         duas=data["duas"],
+        toc=toc,
+        layout=layout,
+        cover_image="../assets/cover.jpg" if (cover.exists() and style == "color") else None,
         about=data.get("about"),
         languages=languages,
         grid_class=f"grid-{grid}",
@@ -105,6 +153,9 @@ def main():
                     help="also write the loaded data as JSON (handy to convert Markdown -> JSON)")
     ap.add_argument("--grid", choices=["flex", "inline"], default="flex",
                     help="word-grid layout: flex (default) or inline (fallback)")
+    ap.add_argument("--layout", choices=["flow", "page"], default="flow",
+                    help="flow (default) = duas follow each other inside a chapter; "
+                         "page = every dua starts on a new page")
     ap.add_argument("--lang", help="comma-separated translation languages, e.g. en or en,bn "
                                    "(default: the 'languages' list in the data file)")
     ap.add_argument("--keep-html", action="store_true")
@@ -119,7 +170,7 @@ def main():
     styles = ["color", "bw"] if args.style == "both" else [args.style]
     for style in styles:
         out = output_path(args.out, style, multiple=len(styles) > 1)
-        build_one(data, languages, args.grid, style, out, args.keep_html)
+        build_one(data, languages, args.grid, style, out, args.keep_html, args.layout)
 
 
 if __name__ == "__main__":
