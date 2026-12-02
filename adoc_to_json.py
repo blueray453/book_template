@@ -2,18 +2,21 @@
 """
 adoc_to_json.py - convert duas.adoc into the JSON that build.py reads.
 
-    python adoc_to_json.py duas.adoc                    # -> data/duas.json
-    python adoc_to_json.py duas.adoc --out data/book.json
-    python adoc_to_json.py duas.adoc --translation-source machine
+    python adoc_to_json.py data/duas.adoc                 # -> data/layers/  (Arabic + annotations)
+    python adoc_to_json.py data/duas.adoc --merged data/duas.json   # also one merged JSON file
 
-Then:  python build.py --data data/duas.json
+Then:  python build.py --data data/layers
 """
 import argparse
 import json
+import sys
 import re
 import unicodedata
 from collections import OrderedDict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import layers                                            # noqa: E402
 
 ROLE_RE = re.compile(r"^\[\.([\w-]+)\]$")
 HEADING_RE = re.compile(r"^(={2,4})\s+(.*\S)\s*$")
@@ -57,6 +60,12 @@ FIELD_MAP = {
 
 
 # --------------------------------------------------------------------------- helpers
+def expand_abbr(text):
+    """'SIM 878' -> 'Sunan Ibn Majah 878' (only when a number follows) and '(T)' / '(N)'."""
+    text = re.sub(rf"\b({ABBR_ALT})(?=\s+\d)", lambda m: SOURCES[m.group(1)], text)
+    return re.sub(r"\((T|N)\)", lambda m: f"({SUFFIXES[m.group(1)]})", text)
+
+
 def lang_of(text):
     return "bn" if BENGALI_RE.search(text) else "en"
 
@@ -269,20 +278,21 @@ def build_reference(e):
                 text = f"{SOURCES[ml.group(1)]} {ml.group(2)}"
             text = re.sub(r"\((T|N)\)", lambda m: f"({SUFFIXES[m.group(1)]})", text)
             if len(text) > 90 or (len(text) > 50 and text.endswith(".")):
+                text = expand_abbr(text)
                 comments.append({"text": text, "lang": lang_of(text)})
             else:
                 other.append(text)
 
     labels = []
     for lab in e["labels"]:
-        text, urls = extract_urls(lab)
+        text, urls = extract_urls(expand_abbr(lab))
         links.extend(urls)
         if text:
             labels.append({"text": text, "lang": lang_of(text)})
 
     notes = {}
     for note in e["notes"]:
-        text, urls = extract_urls(note)
+        text, urls = extract_urls(expand_abbr(note))
         links.extend(urls)
         if text:
             notes.setdefault(lang_of(text), []).append(text)
@@ -300,19 +310,7 @@ def build_reference(e):
 
 
 # --------------------------------------------------------------------------- conversion
-def pick(entry, lang, source):
-    human, machine = entry[lang], entry[lang + "_machine"]
-    if source == "human":
-        return human
-    if source == "machine":
-        return machine or human
-    return human or machine
-
-
-def build_lines(e, source):
-    tr = {lang: pick(e, lang, source) for lang in ("en", "bn")}
-    tr = {k: v for k, v in tr.items() if v}
-
+def build_lines(e):
     lines = []
     if e["word_groups"]:
         for g in e["word_groups"]:
@@ -320,33 +318,36 @@ def build_lines(e, source):
     elif e["arabic"]:
         lines = [{"text": row.strip(), "translation": {}}
                  for row in e["arabic"].split("\n") if row.strip()]
-    if lines:
-        lines[-1]["translation"] = tr
     return lines
 
 
-def convert(entries, source):
+def convert(entries):
     duas, skipped = [], 0
     for e in entries:
-        lines = build_lines(e, source)
+        lines = build_lines(e)
         if not lines:
             skipped += 1
             continue
         ref, notes = build_reference(e)
         quran_only = bool(ref.get("sources")) and all(s["abbr"] == "Quran" for s in ref["sources"]) \
             and not ref.get("other")
-        dua = {"section": e["section"], "subsection": e["subsection"],
+        dua = {"id": f"d{len(duas) + 1:03d}",
+               "section": e["section"], "subsection": e["subsection"],
                "subsubsection": e["subsubsection"],
                "source_type": "quran" if quran_only else "hadith"}
         if e["heading_notes"]:
-            dua["heading_notes"] = [{"level": h["level"], "text": extract_urls(h["text"])[0],
+            dua["heading_notes"] = [{"level": h["level"], "text": extract_urls(expand_abbr(h["text"]))[0],
                                      "lang": lang_of(h["text"])} for h in e["heading_notes"]]
             for h in e["heading_notes"]:                      # keep their links with the dua
                 ref.setdefault("links", []).extend(u for u in extract_urls(h["text"])[1]
                                                    if u not in ref.get("links", []))
         if notes:
             dua["intro"] = notes
+        dua["arabic"] = e["arabic"]
         dua["lines"] = lines
+        tr = {k: e[k] for k in ("en", "bn", "en_machine", "bn_machine") if e[k]}
+        if tr:
+            dua["translations"] = tr
         if e["transliteration"]:
             dua["transliteration"] = e["transliteration"]
         if ref:
@@ -356,21 +357,21 @@ def convert(entries, source):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Convert duas.adoc to JSON for build.py")
+    ap = argparse.ArgumentParser(description="Convert duas.adoc to layered JSON for build.py")
     ap.add_argument("adoc", help="input .adoc file")
-    ap.add_argument("--out", default="data/duas.json", help="output JSON (default data/duas.json)")
-    ap.add_argument("--translation-source", choices=["auto", "human", "machine"], default="auto",
-                    help="auto = original translation, fall back to computer-generated (default); "
-                         "human = original only; machine = computer-generated first")
+    ap.add_argument("--layers", default="data/layers",
+                    help="output directory for the Arabic + annotation layers (default data/layers)")
+    ap.add_argument("--merged", help="also write everything as one merged JSON file")
+    ap.add_argument("--quran-dir", default="data/quran",
+                    help="folder with imlaei-script-ayah-by-ayah.json and en-sahih-international-simple.json")
     ap.add_argument("--title")
     ap.add_argument("--subtitle", default="")
     ap.add_argument("--tagline", default="Work in progress")
-    ap.add_argument("--org", default="github.com/blueray453/duas-for-salah-and-supplication",
-                    help="footer text on every page")
+    ap.add_argument("--org", default="github.com/blueray453/duas-for-salah-and-supplication")
     args = ap.parse_args()
 
     book_title, entries = parse_adoc(args.adoc)
-    duas, skipped = convert(entries, args.translation_source)
+    duas, skipped = convert(entries)
     title = args.title or book_title or "Dua Book"
 
     data = {
@@ -388,12 +389,21 @@ def main():
                        "url": "https://github.com/blueray453/duas-for-salah-and-supplication"}],
         },
     }
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    qstats = layers.enrich_with_quran(data, args.quran_dir)
+    layers.write_layers(data, args.layers)
+    report = layers.validate(args.layers)
+    (Path(args.layers) / "validation-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+
+    if args.merged:
+        Path(args.merged).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.merged).write_text(json.dumps(layers.read_layers(args.layers), ensure_ascii=False,
+                                                indent=2), encoding="utf-8")
     words = sum(len(l.get("words", [])) for d in duas for l in d["lines"])
-    print(f"wrote {out}: {len(duas)} duas, {words} word cells"
+    print(f"wrote layers to {args.layers}: {len(duas)} duas, {words} word cells"
           + (f" ({skipped} entries skipped: no Arabic text)" if skipped else ""))
+    print(f"Quran: {qstats['linked']} duas linked ({qstats['full']} full verses, {qstats['fragment']} "
+          f"fragments, {qstats['mismatch']} mismatches), {qstats['filled']} English translations filled in")
+    print("\n".join(report))
 
 
 if __name__ == "__main__":

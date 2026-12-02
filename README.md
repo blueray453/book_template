@@ -34,16 +34,52 @@ All fonts are bundled in `fonts/`; nothing needs installing system-wide.
 ## From `duas.adoc` to PDF
 
 ```bash
-python adoc_to_json.py data/duas.adoc --out data/duas.json    # 1. adoc -> JSON
-python build.py --data data/duas.json                         # 2. JSON -> output/book.pdf
-python build.py --data data/duas.json --style both            #    colour + black & white
+pip install -r requirements.txt
+python adoc_to_json.py data/duas.adoc            # 1. adoc -> data/layers/  (+ validation report)
+python build.py --data data/layers --style both  # 2. layers -> output/book.pdf + output/book-bw.pdf
 ```
 
-What the converter and template do with your adoc:
+The ready-made PDFs from the last build are in the zip next to this folder, so you only need to run the
+code after you change `duas.adoc` or the layers.
 
-* **Contents page** lists every section (`==`), sub-section (`===`) and sub-sub-section (`====`) with page numbers.
-  Sections become numbered chapters (1, 2, 3 ...), duas are numbered 4.1, 4.2 ... inside their chapter,
-  and the running header shows the current chapter name.
+### The layered dataset (`data/layers/`)
+
+Arabic lives in **one place only**; everything else is an annotation that points at it by key
+(same idea as the Quran files: `surah:ayah:word` -> `dua:line:word`).
+
+| file | key | content |
+|---|---|---|
+| `arabic.json` | `d001` | full Arabic text of the dua (**Arabic only**) |
+| `arabic-lines.json` | `d001:2` | one entry per line (**Arabic only**) |
+| `arabic-words.json` | `d001:2:5` | one entry per word / phrase cell (**Arabic only**) |
+| `structure.json` | | book meta, outline (section / sub-section), order, source type, Quran verse keys |
+| `annotations/wbw-en.json`, `wbw-bn.json`, `wbw-translit.json` | word key | gloss / transliteration of a word |
+| `annotations/phrase-en.json`, `phrase-bn.json` | line key | meaning of a phrase row |
+| `annotations/translation-en.json`, `translation-bn.json` | dua id | translation (`{"t": "...", "source": "..."}`) |
+| `annotations/translation-en-machine.json`, `translation-bn-machine.json` | dua id | computer-generated translations |
+| `annotations/transliteration.json`, `notes.json`, `references.json` | dua id | transliteration, notes, structured references |
+
+Why: you can fix Arabic once, swap or add a translation language by dropping in one more annotation file,
+and `validation-report.txt` can check every annotation against the Arabic.
+
+`python adoc_to_json.py` also reads the Quran files in `data/quran/`
+(`imlaei-script-ayah-by-ayah.json`, `en-sahih-international-simple.json`; `imlaei-wbw.json` is included for
+future word-level work). Every dua that cites `Quran s:a` is linked to its verse keys and its Arabic is
+checked against the Imlaei text (full verse / fragment of the verse / mismatch). For full-verse duas that have
+no English translation, Sahih International is filled in and credited under the translation.
+
+### How the pages are made
+
+* Facing pages: wider inner margin for the binding, page number at the **outer top corner**, running head
+  (chapter name on right-hand pages, book title on left-hand pages), nothing in the footer.
+* Order: cover - blank - title page - about (verso) - contents (roman numerals, right-hand page) -
+  chapters (arabic numerals from 1) - sources and abbreviations.
+* Notes always sit in the same place: after the translation, before the reference.
+* A dua is never split across pages if it fits on one; very long duas flow over pages.
+  Chapter and sub-chapter headings travel with their first dua.
+* `--chapter-start recto` starts every chapter on a right-hand page (blank pages are inserted).
+* `--translation-source auto|human|machine` chooses which translation layer is printed.
+
 * **References** are expanded with the same abbreviation list as `abbreviation-replacer.js`
   (`SAB 744` -> *Sahih al-Bukhari 744*, `(T)` -> *(Tahajjud)*, `(N)` -> *(Nafl Prayer)*) and grouped per book.
   The `.Title` lines (context, grading) are shown above the sources, long commentary below them in small
@@ -52,10 +88,9 @@ What the converter and template do with your adoc:
   transliteration under the Arabic; the phrase row that follows them (`ar - bn - en`) is shown as the
   meaning of that phrase under the grid. Separators `-`, en dash and em dash are all understood.
 * Duas without word-by-word data show the plain Arabic text (Quran verses use the Amiri Quran font).
-* `NOTE:` lines under a heading become a note box under that heading; other `NOTE:` lines go above the dua.
+* `NOTE:` lines under a heading become a note box under that heading.
 * `--layout page` puts every dua on its own page instead of letting them flow inside a chapter.
-* `cover.jpg` in `assets/` is used as the full-bleed cover of the colour book; the black & white book
-  uses the line-art cover so it prints cleanly.
+* `cover.jpg` in `assets/` is the cover of the colour book; the black & white book uses a line-art cover.
 
 ## Options
 

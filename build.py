@@ -21,6 +21,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from weasyprint import HTML
 from weasyprint.text.fonts import FontConfiguration
 
+import layers
 from md_parser import load_markdown, MarkdownBookError
 
 ROOT = Path(__file__).resolve().parent
@@ -35,10 +36,12 @@ STYLES = {
 
 
 def load_data(path):
-    """Load book data from .json or .md (anything else is an error)."""
+    """Load book data from a layers directory, .json or .md."""
     p = Path(path)
     if not p.exists():
         raise SystemExit(f"error: data file not found: {p}")
+    if p.is_dir():                                   # layered dataset (Arabic + annotations)
+        return layers.read_layers(p)
     suffix = p.suffix.lower()
     if suffix == ".json":
         return json.loads(p.read_text(encoding="utf-8"))
@@ -50,6 +53,38 @@ def load_data(path):
     raise SystemExit(f"error: unsupported data format '{suffix}' (use .json or .md)")
 
 
+def apply_translations(duas, source):
+    """Put each dua's translation under its last line.
+
+    Layered data keeps human and computer-generated translations in separate files; `source`
+    picks which one is printed: auto = human first, machine as fallback; human; machine.
+    """
+    for d in duas:
+        tr = d.get("translations")
+        if not tr or not d["lines"]:
+            continue
+        out = {}
+        for lang in ("en", "bn"):
+            human, machine = tr.get(lang, ""), tr.get(lang + "_machine", "")
+            v = human if source == "human" else (machine or human) if source == "machine" else (human or machine)
+            if v:
+                out[lang] = v
+        last = d["lines"][-1]
+        last["translation"] = out
+        credit = d.get("translation_credit", {}).get("en")
+        if credit and out.get("en") and out["en"] == tr.get("en"):
+            last["credit"] = credit
+
+
+def is_long(d):
+    """Rough 'does this dua need more than ~2/3 of a page' estimate (used to allow page breaks inside)."""
+    words = sum(len(l.get("words", [])) for l in d["lines"])
+    plain = sum(1 for l in d["lines"] if l.get("text"))
+    text = sum(len(v) for l in d["lines"] for v in l.get("translation", {}).values())
+    phrases = sum(1 for l in d["lines"] if l.get("phrase"))
+    return words > 24 or plain > 9 or text > 1100 or words * 1.0 + text / 60 + phrases * 3 > 40
+
+
 def build_structure(duas):
     """Add numbering and headings to the duas and return the table of contents.
 
@@ -57,6 +92,8 @@ def build_structure(duas):
     a TOC made of those headings.  Data without them (Markdown samples) keeps the old
     behaviour: one TOC line per dua.
     """
+    for d in duas:
+        d["_long"] = is_long(d)
     toc = []
     if not any(d.get("section") for d in duas):
         for i, d in enumerate(duas, 1):
@@ -103,7 +140,8 @@ def output_path(out_arg, style, multiple):
     return out
 
 
-def build_one(data, languages, grid, style, out, keep_html, layout="flow"):
+def build_one(data, languages, grid, style, out, keep_html, layout="flow",
+              chapter_start="page", translation_source="auto"):
     extra_css, logo_file, _ = STYLES[style]
 
     logo = ASSETS / logo_file
@@ -115,6 +153,7 @@ def build_one(data, languages, grid, style, out, keep_html, layout="flow"):
         loader=FileSystemLoader(str(TEMPLATES)),
         autoescape=select_autoescape(["html"]),
     )
+    apply_translations(data["duas"], translation_source)
     toc = build_structure(data["duas"])
     cover = ASSETS / "cover.jpg"
     html = env.get_template("book.html").render(
@@ -122,6 +161,8 @@ def build_one(data, languages, grid, style, out, keep_html, layout="flow"):
         duas=data["duas"],
         toc=toc,
         layout=layout,
+        chapter_start=chapter_start,
+        sources=data.get("sources"),
         cover_image="../assets/cover.jpg" if (cover.exists() and style == "color") else None,
         about=data.get("about"),
         languages=languages,
@@ -145,17 +186,23 @@ def build_one(data, languages, grid, style, out, keep_html, layout="flow"):
 def main():
     ap = argparse.ArgumentParser(description="Build the dua book PDF")
     ap.add_argument("--data", default=str(ROOT / "data" / "book.json"),
-                    help="book data: .json or .md (default: data/book.json)")
+                    help="book data: a layers folder, .json or .md (default: data/book.json)")
     ap.add_argument("--out", help="output PDF (default: output/book.pdf, or output/book-bw.pdf for --style bw)")
     ap.add_argument("--style", choices=["color", "bw", "both"], default="color",
                     help="color (default), bw = black & white print version, both = build both")
     ap.add_argument("--to-json", metavar="FILE",
                     help="also write the loaded data as JSON (handy to convert Markdown -> JSON)")
-    ap.add_argument("--grid", choices=["flex", "inline"], default="flex",
-                    help="word-grid layout: flex (default) or inline (fallback)")
+    ap.add_argument("--grid", choices=["flex", "inline"], default="inline",
+                    help="word-grid layout: inline (default, breaks cleanly across pages) or flex")
     ap.add_argument("--layout", choices=["flow", "page"], default="flow",
                     help="flow (default) = duas follow each other inside a chapter; "
                          "page = every dua starts on a new page")
+    ap.add_argument("--chapter-start", choices=["page", "recto"], default="page",
+                    help="page (default) = a chapter starts on a new page; "
+                         "recto = on the next right-hand page (blank pages are inserted)")
+    ap.add_argument("--translation-source", choices=["auto", "human", "machine"], default="auto",
+                    help="auto (default) = original translation, computer-generated as fallback; "
+                         "human = original only; machine = computer-generated first")
     ap.add_argument("--lang", help="comma-separated translation languages, e.g. en or en,bn "
                                    "(default: the 'languages' list in the data file)")
     ap.add_argument("--keep-html", action="store_true")
@@ -170,7 +217,8 @@ def main():
     styles = ["color", "bw"] if args.style == "both" else [args.style]
     for style in styles:
         out = output_path(args.out, style, multiple=len(styles) > 1)
-        build_one(data, languages, args.grid, style, out, args.keep_html, args.layout)
+        build_one(data, languages, args.grid, style, out, args.keep_html, args.layout,
+                  args.chapter_start, args.translation_source)
 
 
 if __name__ == "__main__":

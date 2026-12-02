@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css">
   {% if extra_css %}<link rel="stylesheet" href="{{ extra_css }}">{% endif %}
 </head>
-<body class="layout-{{ layout }}">
+<body class="layout-{{ layout }} chapters-{{ chapter_start }}">
 
 {# ---- paragraphs of one text field; value may be a string or a list of strings ---- #}
 {% macro paras(value, cls) -%}
@@ -44,8 +44,23 @@
   {% if meta.tagline %}<div class="tagline">{{ meta.tagline }}</div>{% endif %}
 {% endif %}
   <span class="hidden-strings">{{ meta.running_title }}</span>
-  <span class="hidden-org">{{ meta.org }}</span>
 </section>
+
+{# ================= TITLE PAGE (recto) + COLOPHON (verso) ================= #}
+<section class="titlepage">
+  <div class="tp-title">{{ meta.title }}</div>
+  {% if meta.subtitle %}<div class="tp-subtitle">{{ meta.subtitle }}</div>{% endif %}
+  <div class="ornament"></div>
+  {% if meta.tagline %}<div class="tp-tagline">{{ meta.tagline }}</div>{% endif %}
+</section>
+{% if about %}
+<section class="colophon">
+  <h2 class="colophon-title">{{ about.heading }}</h2>
+  <p>{{ about.text }}</p>
+  {% for l in about.links %}<p class="colophon-link"><a href="{{ l.url }}">{{ l.url }}</a></p>{% endfor %}
+  {% if about.footer_note %}<p class="free-note">{{ about.footer_note }}</p>{% endif %}
+</section>
+{% endif %}
 
 <!-- ================= TOC ================= -->
 <section class="toc">
@@ -54,16 +69,20 @@
   {% for t in toc %}
     <li class="toc-{{ t.level }}"><a href="#{{ t.id }}">{% if t.num %}<span class="num">{{ t.num }}</span>{% endif %}<span class="ttl">{{ t.title }}</span></a></li>
   {% endfor %}
+  {% if sources %}<li class="toc-1"><a href="#back-sources"><span class="ttl">Sources and abbreviations</span></a></li>{% endif %}
   </ul>
 </section>
 
 <!-- ================= BODY ================= -->
+<div class="mainmatter">
 <div class="matter">
 {% for d in duas %}
+<article class="dua{% if d.source_type == 'quran' %} quran{% endif %}{% if d._long %} long{% endif %}{% if d._heads and d._heads[0].level == 1 %} starts-chapter{% endif %}" id="{{ d._id }}">
   {% for h in d._heads %}
   <div class="head-{{ h.level }}{% if h.level == 1 %} chapter{% endif %}" id="{{ h.id }}">
     {% if h.level == 1 %}
       <h1 class="chapter-title"><span class="chapter-num">{{ h.num }}</span><span class="chapter-name">{{ h.title }}</span></h1>
+      <div class="ornament"></div>
     {% elif h.level == 2 %}
       <h2 class="sub-title">{{ h.title }}</h2>
     {% else %}
@@ -77,17 +96,11 @@
   </div>
   {% endfor %}
 
-<article class="dua{% if d.source_type == 'quran' %} quran{% endif %}" id="{{ d._id }}">
+
   <header class="dua-head">
-    {% if d.section %}<span class="dua-num">{{ d._num }}</span><span class="dua-rule"></span>
+    {% if d.section %}<span class="dua-num">{{ d._num }}</span>
     {% else %}<h2 class="dua-title"><span class="num">{{ d._num }}</span> {{ d.title }}</h2>{% endif %}
   </header>
-
-  {% if d.intro %}
-  <div class="note">
-    {% for lang in languages if d.intro[lang] %}{{ paras(d.intro[lang], 'tr-' ~ lang) }}{% endfor %}
-  </div>
-  {% endif %}
 
   {% for line in d.lines %}
   <div class="line">
@@ -122,6 +135,7 @@
       {% for lang in languages if line.translation[lang] %}
         <p class="tr-{{ lang }}">{{ line.translation[lang] }}</p>
       {% endfor %}
+      {% if line.credit %}<p class="credit">{{ line.credit }}</p>{% endif %}
     </div>
     {% endif %}
   </div>
@@ -129,6 +143,13 @@
 
   {% if d.transliteration %}
   <div class="translit"><span class="translit-head">Transliteration</span>{{ d.transliteration }}</div>
+  {% endif %}
+
+  {% if d.intro %}
+  <div class="dua-note">
+    <span class="dua-note-head">Note</span>
+    {% for lang in languages if d.intro[lang] %}{{ paras(d.intro[lang], 'tr-' ~ lang) }}{% endfor %}
+  </div>
   {% endif %}
 
   {% if d.reference is string %}
@@ -160,17 +181,19 @@
 {% endfor %}
 </div>
 
-<!-- ================= ABOUT ================= -->
-{% if about %}
-<section class="about">
-  <h2 class="dua-title">{{ about.heading }}</h2>
-  <p>{{ about.text }}</p>
-  <ul class="links">
-    {% for l in about.links %}<li><span>{{ l.label }}</span> <a href="{{ l.url }}">{{ l.url }}</a></li>{% endfor %}
-  </ul>
-  {% if about.footer_note %}<div class="free-note">{{ about.footer_note }}</div>{% endif %}
+<!-- ================= BACK MATTER ================= -->
+{% if sources %}
+<section class="backmatter" id="back-sources">
+  <h1 class="back-title">Sources and abbreviations</h1>
+  <div class="ornament"></div>
+  <table class="sources">
+    {% for abbr, name in sources.items() %}<tr><td class="abbr">{{ abbr }}</td><td>{{ name }}</td></tr>{% endfor %}
+    <tr><td class="abbr">(T)</td><td>Tahajjud</td></tr>
+    <tr><td class="abbr">(N)</td><td>Nafl Prayer</td></tr>
+  </table>
 </section>
 {% endif %}
+</div>
 
 </body>
 </html>

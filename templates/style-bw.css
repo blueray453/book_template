@@ -20,20 +20,7 @@ html { color: #000; }
 @page { background: #fff; }
 @page cover { background: #fff; }
 
-/* ---- page furniture ---- */
-@page {
-  @top-left  { color: #000; }
-  @top-right {
-    background: none;
-    color: #000;
-    border: 1pt solid #000;
-  }
-  @bottom-left  { content: url("../assets/logo-bw.svg"); }
-  @bottom-right { color: #000; }
-}
-@page cover {
-  @top-right { content: none; background: none; border: none; }
-}
+/* ---- page furniture: see the @page rules at the end of this file ---- */
 
 /* ---- cover: white page, line art (see book.html) ---- */
 .cover { background: #fff; }
@@ -84,3 +71,16 @@ html { color: #000; }
 .about .links li { border-bottom: 0.4pt solid #000; }
 .about .links a  { color: #000; text-decoration: underline; }
 .free-note       { color: #000; border-top: 0.6pt solid #000; padding-top: 4mm; }
+
+
+/* ---- facing-page running heads + new book furniture in pure black ---- */
+@page main:left   { @top-left  { color: #000; border-bottom: 0.5pt solid #000; } @top-right { color: #000; border-bottom: 0.5pt solid #000; } }
+@page main:right  { @top-left  { color: #000; border-bottom: 0.5pt solid #000; } @top-right { color: #000; border-bottom: 0.5pt solid #000; } }
+@page toc:left    { @top-left  { color: #000; border-bottom: 0.5pt solid #000; } @top-right { color: #000; border-bottom: 0.5pt solid #000; } }
+@page toc:right   { @top-left  { color: #000; border-bottom: 0.5pt solid #000; } @top-right { color: #000; border-bottom: 0.5pt solid #000; } }
+.ornament { border-top-color: #000; }
+.dua-head::before { border-top-color: #000; }
+.dua-note { border-left-color: #000; }
+.dua-note-head, .credit, .colophon-title, .colophon-link a, .tp-subtitle, .tp-tagline { color: #000; }
+.sources td { border-bottom-color: #000; }
+.sources .abbr { color: #000; }
