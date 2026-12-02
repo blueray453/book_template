@@ -15,6 +15,23 @@
   {%- else -%}{%- for v in value -%}<p class="{{ cls }}">{{ v }}</p>{%- endfor -%}{%- endif -%}
 {%- endmacro %}
 
+{# reference pieces: short = sources + short labels, full = everything #}
+{% macro ref_lines(r, full) -%}
+  {% for lab in r.labels if (lab.lang in languages or lab.lang == 'en') and (full or lab.text|length <= 70) %}
+    <p class="ref-label tr-{{ lab.lang }}">{{ lab.text }}</p>
+  {% endfor %}
+  {% if r.sources or r.other %}
+  <ul class="ref-sources">
+    {% for s in r.sources %}<li><span class="src">{{ s.name }}</span> <span class="nums">{{ s.numbers | join(", ") }}</span></li>{% endfor %}
+    {% for o in r.other %}<li>{{ o }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if full %}
+    {% for c in r.comments if c.lang in languages or c.lang == 'en' %}<p class="ref-comment tr-{{ c.lang }}">{{ c.text }}</p>{% endfor %}
+    {% if r.links %}<p class="ref-links">{% for u in r.links %}<a href="{{ u }}">{{ u }}</a>{% endfor %}</p>{% endif %}
+  {% endif %}
+{%- endmacro %}
+
 <!-- ================= COVER ================= -->
 <section class="cover{% if cover_image %} cover-img{% endif %}"
          {% if cover_image %}style="background-image: url('{{ cover_image }}')"{% endif %}>
@@ -69,6 +86,7 @@
   {% for t in toc %}
     <li class="toc-{{ t.level }}"><a href="#{{ t.id }}">{% if t.num %}<span class="num">{{ t.num }}</span>{% endif %}<span class="ttl">{{ t.title }}</span></a></li>
   {% endfor %}
+  {% if ref_appendix %}<li class="toc-1"><a href="#back-refs"><span class="ttl">References</span></a></li>{% endif %}
   {% if sources %}<li class="toc-1"><a href="#back-sources"><span class="ttl">Sources and abbreviations</span></a></li>{% endif %}
   </ul>
 </section>
@@ -77,7 +95,8 @@
 <div class="mainmatter">
 <div class="matter">
 {% for d in duas %}
-<article class="dua{% if d.source_type == 'quran' %} quran{% endif %}{% if d._long %} long{% endif %}{% if d._heads and d._heads[0].level == 1 %} starts-chapter{% endif %}" id="{{ d._id }}">
+<article class="dua{% if d.source_type == 'quran' %} quran{% endif %}{% if d._heads and d._heads[0].level == 1 %} starts-chapter{% endif %}" id="{{ d._id }}">
+  <div class="dua-top">
   {% for h in d._heads %}
   <div class="head-{{ h.level }}{% if h.level == 1 %} chapter{% endif %}" id="{{ h.id }}">
     {% if h.level == 1 %}
@@ -96,85 +115,116 @@
   </div>
   {% endfor %}
 
-
   <header class="dua-head">
     {% if d.section %}<span class="dua-num">{{ d._num }}</span>
     {% else %}<h2 class="dua-title"><span class="num">{{ d._num }}</span> {{ d.title }}</h2>{% endif %}
   </header>
 
-  {% for line in d.lines %}
-  <div class="line">
-    {% if line.words %}
-    <div class="words {{ grid_class }}" dir="rtl">
-      {% for w in line.words %}
-      <div class="word">
-        <div class="ar" lang="ar">{{ w.ar }}</div>
-        {% if w.tr %}<div class="tl">{{ w.tr }}</div>{% endif %}
-        {% if w.en or w.bn %}
-        <div class="gloss">
-          {% for lang in languages if w[lang] %}
-            <span class="g-{{ lang }}">{{ w[lang] }}</span>
-          {% endfor %}
-        </div>
-        {% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    {% elif line.text %}
-    <p class="arabic-flow" dir="rtl" lang="ar">{{ line.text }}</p>
-    {% endif %}
-
-    {% if line.phrase %}
-    <div class="phrase">
-      {% for lang in languages if line.phrase[lang] %}<span class="tr-{{ lang }}">{{ line.phrase[lang] }}</span>{% endfor %}
-    </div>
-    {% endif %}
-
-    {% if line.translation %}
-    <div class="note">
-      {% for lang in languages if line.translation[lang] %}
-        <p class="tr-{{ lang }}">{{ line.translation[lang] }}</p>
-      {% endfor %}
-      {% if line.credit %}<p class="credit">{{ line.credit }}</p>{% endif %}
-    </div>
-    {% endif %}
+  {# ---- 1. Reference (full, short or not here at all - see --references) ---- #}
+  {% if d.reference is string %}
+    <p class="ref">{{ d.reference }}</p>
+  {% elif d.reference and refs_mode != 'end' %}
+  <div class="sect reference">
+    <div class="sect-label">Reference</div>
+    {{ ref_lines(d.reference, refs_mode == 'inline') }}
   </div>
-  {% endfor %}
-
-  {% if d.transliteration %}
-  <div class="translit"><span class="translit-head">Transliteration</span>{{ d.transliteration }}</div>
   {% endif %}
 
+  {# ---- 2. The dua itself: Arabic only, with the English notes where the source has them ---- #}
+  {% set an = d.arabic_notes or {} %}
+  <div class="arabic-text{% if d.source_type == 'quran' %} quran{% endif %}">
+    {% if an['0'] %}<p class="inline-note tr-{{ an['0'].lang }}">{{ an['0'].text }}</p>{% endif %}
+    {% for line in d.arabic_lines %}
+      <p class="arabic-line" dir="rtl" lang="ar">{{ line }}</p>
+      {% set n = an[loop.index | string] %}
+      {% if n %}<p class="inline-note tr-{{ n.lang }}">{{ n.text }}</p>{% endif %}
+    {% endfor %}
+  </div>
+  </div>
+
+  {% if d.transliteration %}
+  <div class="sect translit-sect">
+    <div class="sect-label">Transliteration</div>
+    <p class="translit">{{ d.transliteration }}</p>
+  </div>
+  {% endif %}
+
+  {# ---- 3. Word-by-Word Translation (its own section) ---- #}
+  {% if d.wbw %}
+  <div class="sect wbw-sect{% if d.source_type == 'quran' %} quran{% endif %}">
+  {% if wbw_style == 'chips' %}
+    <div class="sect-label">Word-by-Word Translation</div>
+    {% for it in d.wbw %}
+      {% if it.words %}
+      <div class="line">
+        <div class="words {{ grid_class }}" dir="rtl">
+          {% for w in it.words %}
+          <div class="word">
+            <div class="ar" lang="ar">{{ w.ar }}</div>
+            {% if w.tr %}<div class="tl">{{ w.tr }}</div>{% endif %}
+            {% if w.en or w.bn %}<div class="gloss">{% for lang in languages if w[lang] %}<span class="g-{{ lang }}">{{ w[lang] }}</span>{% endfor %}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% if it.phrase %}<div class="phrase">{% for lang in languages if it.phrase[lang] %}<span class="tr-{{ lang }}">{{ it.phrase[lang] }}</span>{% endfor %}</div>{% endif %}
+      </div>
+      {% elif it.note %}<p class="inline-note tr-{{ it.note.lang }}">{{ it.note.text }}</p>{% endif %}
+    {% endfor %}
+  {% else %}
+    <table class="wbw">
+      <thead>
+        <tr class="wbw-title"><th colspan="{{ languages | length + 1 }}">Word-by-Word Translation</th></tr>
+        <tr class="wbw-cols">
+          {% for lang in languages %}<th class="c-{{ lang }}">{{ {'en': 'English', 'bn': 'Bangla'}.get(lang, lang) }}</th>{% endfor %}
+          <th class="c-ar">Arabic</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for it in d.wbw %}
+        {% if it.words %}
+          {% for w in it.words %}
+          <tr class="wbw-row{% if loop.first %} gstart{% endif %}">
+            {% for lang in languages %}<td class="c-{{ lang }} tr-{{ lang }}">{{ w[lang] }}</td>{% endfor %}
+            <td class="c-ar"><span class="ar" lang="ar">{{ w.ar }}</span>{% if w.tr %}<span class="tl">{{ w.tr }}</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          {% if it.phrase %}
+          <tr class="phrase-row"><td colspan="{{ languages | length + 1 }}">
+            {% for lang in languages if it.phrase[lang] %}<span class="tr-{{ lang }}">{{ it.phrase[lang] }}</span>{% endfor %}
+          </td></tr>
+          {% endif %}
+        {% elif it.note %}
+          <tr class="note-row"><td colspan="{{ languages | length + 1 }}"><span class="tr-{{ it.note.lang }}">{{ it.note.text }}</span></td></tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  </div>
+  {% endif %}
+
+  {# ---- 4. Bangla Translation, 5. English Translation (computer-generated ones stay in the json) ---- #}
+  {% if d._tr %}
+    {% if d._tr.bn and 'bn' in languages %}
+    <div class="sect trans-sect">
+      <div class="sect-label">Bangla Translation</div>
+      <p class="tr-bn">{{ d._tr.bn }}</p>
+    </div>
+    {% endif %}
+    {% if d._tr.en and 'en' in languages %}
+    <div class="sect trans-sect">
+      <div class="sect-label">English Translation</div>
+      <p class="tr-en">{{ d._tr.en }}</p>
+      {% if d._tr.credit %}<p class="credit">{{ d._tr.credit }}</p>{% endif %}
+    </div>
+    {% endif %}
+  {% endif %}
+
+  {# ---- 6. Notes: always last, always here ---- #}
   {% if d.intro %}
   <div class="dua-note">
     <span class="dua-note-head">Note</span>
     {% for lang in languages if d.intro[lang] %}{{ paras(d.intro[lang], 'tr-' ~ lang) }}{% endfor %}
-  </div>
-  {% endif %}
-
-  {% if d.reference is string %}
-    <p class="ref">{{ d.reference }}</p>
-  {% elif d.reference %}
-  {% set r = d.reference %}
-  <div class="reference">
-    <div class="ref-head">Reference</div>
-    {% for lab in r.labels if lab.lang in languages or lab.lang == 'en' %}
-      <p class="ref-label tr-{{ lab.lang }}">{{ lab.text }}</p>
-    {% endfor %}
-    {% if r.sources or r.other %}
-    <ul class="ref-sources">
-      {% for s in r.sources %}
-      <li><span class="src">{{ s.name }}</span> <span class="nums">{{ s.numbers | join(", ") }}</span></li>
-      {% endfor %}
-      {% for o in r.other %}<li>{{ o }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    {% for c in r.comments if c.lang in languages or c.lang == 'en' %}
-      <p class="ref-comment tr-{{ c.lang }}">{{ c.text }}</p>
-    {% endfor %}
-    {% if r.links %}
-    <p class="ref-links">{% for u in r.links %}<a href="{{ u }}">{{ u }}</a>{% endfor %}</p>
-    {% endif %}
   </div>
   {% endif %}
 </article>
@@ -182,6 +232,22 @@
 </div>
 
 <!-- ================= BACK MATTER ================= -->
+{% if ref_appendix %}
+<section class="backmatter refs-appendix" id="back-refs">
+  <h1 class="back-title">References</h1>
+  <div class="ornament"></div>
+  {% for ch in ref_appendix %}
+  <h2 class="refs-chapter">{{ ch.title }}</h2>
+  {% for e in ch.entries %}
+  <div class="refs-entry">
+    <div class="refs-num"><a href="#{{ e.id }}" class="refs-link">{{ e.num }}</a></div>
+    <div class="refs-body">{{ ref_lines(e.ref, True) }}</div>
+  </div>
+  {% endfor %}
+  {% endfor %}
+</section>
+{% endif %}
+
 {% if sources %}
 <section class="backmatter" id="back-sources">
   <h1 class="back-title">Sources and abbreviations</h1>
@@ -191,6 +257,10 @@
     <tr><td class="abbr">(T)</td><td>Tahajjud</td></tr>
     <tr><td class="abbr">(N)</td><td>Nafl Prayer</td></tr>
   </table>
+  {% if credits %}
+  <h2 class="refs-chapter">Data sources</h2>
+  <ul class="credits">{% for c in credits %}<li>{{ c }}</li>{% endfor %}</ul>
+  {% endif %}
 </section>
 {% endif %}
 </div>

@@ -84,3 +84,18 @@ html { color: #000; }
 .dua-note-head, .credit, .colophon-title, .colophon-link a, .tp-subtitle, .tp-tagline { color: #000; }
 .sources td { border-bottom-color: #000; }
 .sources .abbr { color: #000; }
+
+/* ---- sections, table and appendix in black & white ---- */
+.sect-label, .wbw-title th { color: #000; }
+.wbw-cols th { background: #000; color: #fff; }
+.wbw td { border-bottom-color: #000; }
+.wbw td.c-bn, .wbw td .tl { color: #000; }
+.wbw tr.phrase-row td { background: #fff; color: #000; border-bottom-color: #000; }
+.wbw tr.gstart + tr.gstart td, .wbw tr.phrase-row + tr.gstart td { border-top: 1pt solid #000; }
+.wbw tr.note-row td, .inline-note { border-left-color: #000; color: #000; }
+.trans-sect { border-left-color: #000; }
+.sect.reference { border-bottom-color: #000; }
+.refs-chapter { border-bottom-color: #000; color: #000; }
+.refs-entry { border-bottom-color: #000; }
+.refs-num, .refs-link { color: #000; }
+.refs-link::after { color: #000; }

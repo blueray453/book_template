@@ -7,8 +7,8 @@ import adoc_to_json as a2j
 import layers
 
 _, entries = a2j.parse_adoc(ROOT / "data" / "duas.adoc")
-duas, _ = a2j.convert(entries)
-data = {"meta": {"title": "t"}, "languages": ["en", "bn"], "sources": a2j.SOURCES, "duas": duas, "about": {}}
+duas, skipped = a2j.convert(entries)
+data = {"meta": {"title": "t"}, "languages": ["en", "bn"], "sources": a2j.SOURCES, "duas": duas, "skipped": skipped, "about": {}}
 with tempfile.TemporaryDirectory() as tmp:
     layers.write_layers(data, tmp)
     back = layers.read_layers(tmp)

@@ -24,6 +24,7 @@ QURAN_REF_RE = re.compile(r"^Quran\s+(\d+:\d+(?:-\d+)?)\s*$")
 SEP_RE = re.compile(r"\s+[–—-]\s+")                 # en dash, em dash or hyphen, spaced
 TRANSLIT_RE = re.compile(r"^(.*?)\s*\(([^()]*[A-Za-zāīūḥṣḍṭẓ][^()]*)\)\s*$")
 BENGALI_RE = re.compile(r"[\u0980-\u09FF]")
+ARABIC_RE = re.compile(r"[\u0600-\u06FF\u0750-\u077F]")
 URL_RE = re.compile(r"https?://[^\s<>\"]+")
 
 # Same list as abbreviation-replacer.js
@@ -81,7 +82,7 @@ def extract_urls(text):
 def new_entry(section, subsection, subsubsection):
     return {"section": section, "subsection": subsection, "subsubsection": subsubsection,
             "references": [], "labels": [], "notes": [], "heading_notes": [],
-            "arabic": "", "word_groups": [], "transliteration": "",
+            "arabic_items": [], "word_groups": [], "transliteration": "", "line": 0,
             "bn": "", "en": "", "bn_machine": "", "en_machine": ""}
 
 
@@ -136,7 +137,7 @@ def group_to_lines(rows):
     def flush_plain():
         nonlocal plain
         if plain:
-            lines.append({"words": plain, "translation": {}})
+            lines.append({"words": plain})
             plain = []
 
     for w in rows:
@@ -145,7 +146,7 @@ def group_to_lines(rows):
         elif pending and "en" in w:                  # phrase row closes the pending words
             flush_plain()
             phrase = {k: w[k] for k in ("bn", "en") if k in w}
-            lines.append({"words": pending, "phrase": phrase, "translation": {}})
+            lines.append({"words": pending, "phrase": phrase})
             pending = []
         else:
             if pending:                              # pending words that never got a phrase row
@@ -168,7 +169,7 @@ def parse_adoc(path):
     i, n = 0, len(lines)
 
     def has_content(e):
-        return any(e[k] for k in ("arabic", "word_groups", "transliteration",
+        return any(e[k] for k in ("arabic_items", "word_groups", "transliteration",
                                   "bn", "en", "bn_machine", "en_machine"))
 
     while i < n:
@@ -197,10 +198,12 @@ def parse_adoc(path):
         m = ROLE_RE.match(s)
         if m:
             role = m.group(1)
+            tag_line = i + 1                                   # 1-based line of the [.role] tag
             block, i = read_block(lines, i + 1)
             if role == "reference":
                 if entry is None or has_content(entry):
                     entry = new_entry(section, subsection, subsubsection)
+                    entry["line"] = tag_line
                     entry["heading_notes"] = pending_heading_notes
                     pending_heading_notes = []
                     entries.append(entry)
@@ -214,6 +217,35 @@ def parse_adoc(path):
                         entry["labels"].append(t[1:].strip())
                     else:
                         entry["references"].append(t)
+            elif role == "arabic-text" and entry is not None:
+                # Arabic lines; an English line / NOTE between them is a note that stays where it is
+                for b in block:
+                    s2 = b.strip()
+                    if not s2:
+                        continue
+                    if s2.startswith("NOTE:"):
+                        entry["arabic_items"].append({"note": s2[5:].strip()})
+                    elif not ARABIC_RE.search(s2):
+                        entry["arabic_items"].append({"note": s2})
+                    else:
+                        entry["arabic_items"].append({"ar": s2})
+            elif role == "word-by-word" and entry is not None:
+                group = []
+                for b in block:
+                    s2 = b.strip()
+                    if not s2:
+                        if group:
+                            entry["word_groups"].append(group)
+                            group = []
+                    elif s2.startswith("NOTE:") or not ARABIC_RE.search(s2):
+                        if group:
+                            entry["word_groups"].append(group)
+                            group = []
+                        entry["word_groups"].append({"note": s2[5:].strip() if s2.startswith("NOTE:") else s2})
+                    else:
+                        group.append(parse_word_line(b))
+                if group:
+                    entry["word_groups"].append(group)
             elif role in FIELD_MAP and entry is not None:
                 field = FIELD_MAP[role]
                 content = []
@@ -222,17 +254,7 @@ def parse_adoc(path):
                         entry["notes"].append(b.strip()[5:].strip())
                     else:
                         content.append(b)
-                if field == "word_by_word":
-                    group = []
-                    for b in content:
-                        if b.strip():
-                            group.append(parse_word_line(b))
-                        elif group:
-                            entry["word_groups"].append(group)
-                            group = []
-                    if group:
-                        entry["word_groups"].append(group)
-                else:
+                if True:
                     text = "\n".join(b for b in content if b.strip()).strip()
                     entry[field] = (entry[field] + "\n" + text).strip() if entry[field] else text
             continue
@@ -310,31 +332,53 @@ def build_reference(e):
 
 
 # --------------------------------------------------------------------------- conversion
-def build_lines(e):
-    lines = []
-    if e["word_groups"]:
-        for g in e["word_groups"]:
-            lines.extend(group_to_lines(g))
-    elif e["arabic"]:
-        lines = [{"text": row.strip(), "translation": {}}
-                 for row in e["arabic"].split("\n") if row.strip()]
-    return lines
+def note_obj(text):
+    text, _ = extract_urls(expand_abbr(text))
+    return {"text": text, "lang": lang_of(text)}
+
+
+def build_dua_content(e):
+    """Arabic lines (+ inline notes) and word-by-word items of one entry."""
+    lines, notes = [], {}
+    for it in e["arabic_items"]:
+        if "ar" in it:
+            lines.append(it["ar"])
+        else:                                   # note after the Arabic line written so far
+            n = note_obj(it["note"])
+            key = str(len(lines))
+            if key in notes:                    # two notes at the same place: keep both
+                notes[key]["text"] += " " + n["text"]
+            else:
+                notes[key] = n
+    wbw = []
+    for g in e["word_groups"]:
+        if isinstance(g, dict):
+            wbw.append({"note": note_obj(g["note"])})
+        else:
+            wbw.extend(group_to_lines(g))
+    if not lines:                               # no [.arabic-text] block: rebuild it from the word rows
+        for it in wbw:
+            if "words" in it and "phrase" not in it:
+                lines.append(" ".join(w["ar"] for w in it["words"]))
+    return lines, notes, wbw
 
 
 def convert(entries):
-    duas, skipped = [], 0
+    duas, skipped = [], []
     for e in entries:
-        lines = build_lines(e)
-        if not lines:
-            skipped += 1
-            continue
+        lines, anotes, wbw = build_dua_content(e)
         ref, notes = build_reference(e)
+        if not lines and not wbw:
+            skipped.append({"adoc_line": e["line"], "section": e["section"], "subsection": e["subsection"],
+                            "references": e["references"] + [lab for lab in e["labels"][:1]]})
+            continue
         quran_only = bool(ref.get("sources")) and all(s["abbr"] == "Quran" for s in ref["sources"]) \
             and not ref.get("other")
         dua = {"id": f"d{len(duas) + 1:03d}",
                "section": e["section"], "subsection": e["subsection"],
                "subsubsection": e["subsubsection"],
-               "source_type": "quran" if quran_only else "hadith"}
+               "source_type": "quran" if quran_only else "hadith",
+               "adoc_line": e["line"]}
         if e["heading_notes"]:
             dua["heading_notes"] = [{"level": h["level"], "text": extract_urls(expand_abbr(h["text"]))[0],
                                      "lang": lang_of(h["text"])} for h in e["heading_notes"]]
@@ -343,8 +387,11 @@ def convert(entries):
                                                    if u not in ref.get("links", []))
         if notes:
             dua["intro"] = notes
-        dua["arabic"] = e["arabic"]
-        dua["lines"] = lines
+        dua["arabic"] = "\n".join(lines)
+        dua["arabic_lines"] = lines
+        if anotes:
+            dua["arabic_notes"] = anotes
+        dua["wbw"] = wbw
         tr = {k: e[k] for k in ("en", "bn", "en_machine", "bn_machine") if e[k]}
         if tr:
             dua["translations"] = tr
@@ -380,6 +427,7 @@ def main():
         "languages": ["en", "bn"],
         "sources": SOURCES,
         "duas": duas,
+        "skipped": skipped,
         "about": {
             "heading": "About this book",
             "text": ("This is a work in progress. Disclaimer: I am not an Islamic scholar. "
@@ -390,20 +438,30 @@ def main():
         },
     }
     qstats = layers.enrich_with_quran(data, args.quran_dir)
+    credits = []
+    if qstats["linked"]:
+        credits.append("Arabic of the Quran duas is checked against the Imlaei script text of the Quran.")
+    if qstats["filled"]:
+        credits.append("English translation of Quran verses that had none: Sahih International.")
+    if qstats["wbw_filled"]:
+        credits.append("English word-by-word of Quran duas that had none: english-wbw-translation.json "
+                       "(word and gloss per Quran word).")
+    if credits:
+        data["credits"] = credits
     layers.write_layers(data, args.layers)
-    report = layers.validate(args.layers)
-    (Path(args.layers) / "validation-report.txt").write_text("\n".join(report) + "\n", encoding="utf-8")
+    report = layers.write_report(args.layers)
 
     if args.merged:
         Path(args.merged).parent.mkdir(parents=True, exist_ok=True)
         Path(args.merged).write_text(json.dumps(layers.read_layers(args.layers), ensure_ascii=False,
                                                 indent=2), encoding="utf-8")
-    words = sum(len(l.get("words", [])) for d in duas for l in d["lines"])
+    words = sum(len(it.get("words", [])) for d in duas for it in d["wbw"])
     print(f"wrote layers to {args.layers}: {len(duas)} duas, {words} word cells"
-          + (f" ({skipped} entries skipped: no Arabic text)" if skipped else ""))
+          + (f" ({len(skipped)} entries skipped: no Arabic text)" if skipped else ""))
     print(f"Quran: {qstats['linked']} duas linked ({qstats['full']} full verses, {qstats['fragment']} "
-          f"fragments, {qstats['mismatch']} mismatches), {qstats['filled']} English translations filled in")
-    print("\n".join(report))
+          f"fragments, {qstats['mismatch']} mismatches), {qstats['filled']} English translations and "
+          f"{qstats['wbw_filled']} word-by-word tables filled in from the Quran files")
+    print("\n".join(report[report.index('Summary (number of duas affected)'):][:18]))
 
 
 if __name__ == "__main__":

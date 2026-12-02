@@ -35,62 +35,79 @@ All fonts are bundled in `fonts/`; nothing needs installing system-wide.
 
 ```bash
 pip install -r requirements.txt
-python adoc_to_json.py data/duas.adoc            # 1. adoc -> data/layers/  (+ validation report)
-python build.py --data data/layers --style both  # 2. layers -> output/book.pdf + output/book-bw.pdf
+python adoc_to_json.py data/duas.adoc                       # 1. adoc -> data/layers/ + report
+python build.py --data data/layers                          # 2. layers -> output/book.pdf
+python build.py --data data/layers --references compact     #    references moved to the back of the book
+python build.py --data data/layers --style bw               #    black & white for printing
 ```
 
 The ready-made PDFs from the last build are in the zip next to this folder, so you only need to run the
 code after you change `duas.adoc` or the layers.
 
+### What one dua looks like in the book
+
+1. **Reference** (above the dua; see `--references` below)
+2. **The dua**: Arabic only. An English note that sits between Arabic lines in the adoc (`NOTE:` or a plain
+   English line inside `[.arabic-text]`) stays exactly there.
+3. **Word-by-Word Translation**: its own section, a table (English | Bangla | Arabic, transliteration under
+   the Arabic, phrase meanings and notes as full-width rows). `--wbw-style chips` brings back boxed word cells.
+4. **Bangla Translation**
+5. **English Translation**
+6. **Note** (always last)
+
+Computer-generated translations stay in the json (`translation-*-machine.json`) but are not printed
+(`--translation-source auto|machine` prints them). A section that has no data is simply left out and listed in
+the report.
+
+### References: three ways
+
+| `--references` | under every dua | back of the book |
+|---|---|---|
+| `inline` (default) | full block: grading / context, sources, commentary, links | - |
+| `compact` | one short line (sources + short labels) | **References** appendix: grading, commentary and links, with dua number and page |
+| `end` | nothing | **References** appendix with everything |
+
+### The report: what is missing
+
+`python adoc_to_json.py` writes `data/layers/validation-report.txt` (summary + details) and
+`data/layers/missing.csv` (open in Excel): one row per problem with book number, dua id, chapter,
+sub-chapter and **the line in duas.adoc**. It lists entries without Arabic (left out of the book), duas without
+reference / word-by-word / Bangla / English, word cells without a gloss, word rows that do not rebuild the
+Arabic text, Quran duas whose Arabic is not inside the cited verse, and everything that was filled in
+automatically from the Quran files (so you can review it).
+
 ### The layered dataset (`data/layers/`)
 
 Arabic lives in **one place only**; everything else is an annotation that points at it by key
-(same idea as the Quran files: `surah:ayah:word` -> `dua:line:word`).
+(same idea as the Quran files: `surah:ayah:word` -> `dua:group:word`).
 
 | file | key | content |
 |---|---|---|
 | `arabic.json` | `d001` | full Arabic text of the dua (**Arabic only**) |
-| `arabic-lines.json` | `d001:2` | one entry per line (**Arabic only**) |
-| `arabic-words.json` | `d001:2:5` | one entry per word / phrase cell (**Arabic only**) |
-| `structure.json` | | book meta, outline (section / sub-section), order, source type, Quran verse keys |
-| `annotations/wbw-en.json`, `wbw-bn.json`, `wbw-translit.json` | word key | gloss / transliteration of a word |
-| `annotations/phrase-en.json`, `phrase-bn.json` | line key | meaning of a phrase row |
-| `annotations/translation-en.json`, `translation-bn.json` | dua id | translation (`{"t": "...", "source": "..."}`) |
-| `annotations/translation-en-machine.json`, `translation-bn-machine.json` | dua id | computer-generated translations |
-| `annotations/transliteration.json`, `notes.json`, `references.json` | dua id | transliteration, notes, structured references |
+| `arabic-lines.json` | `d001:2` | the dua text, line by line (**Arabic only**) |
+| `arabic-words.json` | `d001:1:5` | word / phrase cells of the word-by-word table (**Arabic only**) |
+| `structure.json` | | book meta, outline, order, source type, Quran verse keys, adoc line numbers |
+| `annotations/wbw-en.json`, `wbw-bn.json`, `wbw-translit.json` | word key | gloss / transliteration |
+| `annotations/phrase-en.json`, `phrase-bn.json` | `d001:1` | meaning of a phrase row |
+| `annotations/inline-notes.json` | `d001:2` | note shown after Arabic line 2 (0 = before the first line) |
+| `annotations/wbw-notes.json` | `d001:3` | note shown after word-by-word group 3 |
+| `annotations/translation-en.json`, `translation-bn.json` | dua id | translations (`{"t": "..."}`) |
+| `annotations/translation-*-machine.json` | dua id | computer-generated, not printed |
+| `annotations/transliteration.json`, `notes.json`, `references.json` | dua id | |
 
-Why: you can fix Arabic once, swap or add a translation language by dropping in one more annotation file,
-and `validation-report.txt` can check every annotation against the Arabic.
+`python adoc_to_json.py` also reads the Quran files in `data/quran/`:
+`imlaei-script-ayah-by-ayah.json`, `imlaei-wbw.json`, `en-sahih-international-simple.json`,
+`english-wbw-translation.json`. Duas that cite `Quran s:a` are linked to verse keys and checked against the
+Imlaei text; full-verse duas without English get Sahih International; Quran duas without word-by-word get it
+from `imlaei-wbw.json` + `english-wbw-translation.json` (word level, English only, flagged in the report).
 
-`python adoc_to_json.py` also reads the Quran files in `data/quran/`
-(`imlaei-script-ayah-by-ayah.json`, `en-sahih-international-simple.json`; `imlaei-wbw.json` is included for
-future word-level work). Every dua that cites `Quran s:a` is linked to its verse keys and its Arabic is
-checked against the Imlaei text (full verse / fragment of the verse / mismatch). For full-verse duas that have
-no English translation, Sahih International is filled in and credited under the translation.
+### Pages
 
-### How the pages are made
-
-* Facing pages: wider inner margin for the binding, page number at the **outer top corner**, running head
-  (chapter name on right-hand pages, book title on left-hand pages), nothing in the footer.
-* Order: cover - blank - title page - about (verso) - contents (roman numerals, right-hand page) -
-  chapters (arabic numerals from 1) - sources and abbreviations.
-* Notes always sit in the same place: after the translation, before the reference.
-* A dua is never split across pages if it fits on one; very long duas flow over pages.
-  Chapter and sub-chapter headings travel with their first dua.
-* `--chapter-start recto` starts every chapter on a right-hand page (blank pages are inserted).
-* `--translation-source auto|human|machine` chooses which translation layer is printed.
-
-* **References** are expanded with the same abbreviation list as `abbreviation-replacer.js`
-  (`SAB 744` -> *Sahih al-Bukhari 744*, `(T)` -> *(Tahajjud)*, `(N)` -> *(Nafl Prayer)*) and grouped per book.
-  The `.Title` lines (context, grading) are shown above the sources, long commentary below them in small
-  type, and URLs as a list of links. To change the list, edit `SOURCES` in `adoc_to_json.py`.
-* **Word-by-word**: rows that carry a transliteration `ar (translit) - bn` are shown as single words with the
-  transliteration under the Arabic; the phrase row that follows them (`ar - bn - en`) is shown as the
-  meaning of that phrase under the grid. Separators `-`, en dash and em dash are all understood.
-* Duas without word-by-word data show the plain Arabic text (Quran verses use the Amiri Quran font).
-* `NOTE:` lines under a heading become a note box under that heading.
-* `--layout page` puts every dua on its own page instead of letting them flow inside a chapter.
-* `cover.jpg` in `assets/` is the cover of the colour book; the black & white book uses a line-art cover.
+* Facing pages, page number at the outer top corner, running head, nothing in the footer.
+* Order: cover - blank - title page - about - contents (roman numerals) - chapters (1, 2, 3 ...) -
+  references appendix (if used) - sources and abbreviations.
+* A chapter starts on a new page (`--chapter-start recto` = right-hand page only).
+* `--layout page` puts every dua on its own page.
 
 ## Options
 

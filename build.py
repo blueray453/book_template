@@ -53,36 +53,56 @@ def load_data(path):
     raise SystemExit(f"error: unsupported data format '{suffix}' (use .json or .md)")
 
 
-def apply_translations(duas, source):
-    """Put each dua's translation under its last line.
+def normalize_dua(d):
+    """Old samples (book.json / Markdown) keep words and translations on `lines`; map them to the
+    layered model (arabic_lines / wbw / translations) so one template serves both."""
+    if "arabic_lines" in d:
+        return
+    lines = d.get("lines", [])
+    d["arabic_lines"] = [" ".join(w["ar"] for w in l["words"]) if l.get("words") else l.get("text", "")
+                         for l in lines]
+    d["wbw"] = [{k: v for k, v in l.items() if k in ("words", "phrase")} for l in lines if l.get("words")]
+    tr = {}
+    for l in lines:
+        for lang, v in l.get("translation", {}).items():
+            tr[lang] = (tr.get(lang, "") + " " + v).strip()
+    if tr:
+        d["translations"] = tr
 
-    Layered data keeps human and computer-generated translations in separate files; `source`
-    picks which one is printed: auto = human first, machine as fallback; human; machine.
+
+def apply_translations(duas, source):
+    """Pick what is printed as Bangla / English translation of each dua.
+
+    human   (default) = original translations only; computer-generated ones stay in the json
+    auto              = original first, computer-generated as fallback
+    machine           = computer-generated first
     """
     for d in duas:
-        tr = d.get("translations")
-        if not tr or not d["lines"]:
-            continue
+        tr = d.get("translations", {})
         out = {}
         for lang in ("en", "bn"):
             human, machine = tr.get(lang, ""), tr.get(lang + "_machine", "")
             v = human if source == "human" else (machine or human) if source == "machine" else (human or machine)
             if v:
                 out[lang] = v
-        last = d["lines"][-1]
-        last["translation"] = out
-        credit = d.get("translation_credit", {}).get("en")
-        if credit and out.get("en") and out["en"] == tr.get("en"):
-            last["credit"] = credit
+        if out.get("en") and out["en"] == tr.get("en") and d.get("translation_credit", {}).get("en"):
+            out["credit"] = d["translation_credit"]["en"]
+        d["_tr"] = out
 
 
-def is_long(d):
-    """Rough 'does this dua need more than ~2/3 of a page' estimate (used to allow page breaks inside)."""
-    words = sum(len(l.get("words", [])) for l in d["lines"])
-    plain = sum(1 for l in d["lines"] if l.get("text"))
-    text = sum(len(v) for l in d["lines"] for v in l.get("translation", {}).values())
-    phrases = sum(1 for l in d["lines"] if l.get("phrase"))
-    return words > 24 or plain > 9 or text > 1100 or words * 1.0 + text / 60 + phrases * 3 > 40
+def ref_split(r, mode, languages):
+    """(short, more): what stays under the dua and what goes to the references appendix."""
+    if not isinstance(r, dict):
+        return None, None
+    if mode == "inline":
+        return r, None
+    short = {"sources": r.get("sources", []), "other": r.get("other", []),
+             "labels": [l for l in r.get("labels", []) if len(l["text"]) <= 70]}
+    more = {k: v for k, v in (("labels", [l for l in r.get("labels", []) if len(l["text"]) > 70]),
+                              ("comments", r.get("comments", [])), ("links", r.get("links", []))) if v}
+    if mode == "end":
+        return None, r
+    return short, (more or None)
 
 
 def build_structure(duas):
@@ -92,8 +112,6 @@ def build_structure(duas):
     a TOC made of those headings.  Data without them (Markdown samples) keeps the old
     behaviour: one TOC line per dua.
     """
-    for d in duas:
-        d["_long"] = is_long(d)
     toc = []
     if not any(d.get("section") for d in duas):
         for i, d in enumerate(duas, 1):
@@ -141,7 +159,7 @@ def output_path(out_arg, style, multiple):
 
 
 def build_one(data, languages, grid, style, out, keep_html, layout="flow",
-              chapter_start="page", translation_source="auto"):
+              chapter_start="page", translation_source="human", refs_mode="inline", wbw_style="table"):
     extra_css, logo_file, _ = STYLES[style]
 
     logo = ASSETS / logo_file
@@ -153,8 +171,20 @@ def build_one(data, languages, grid, style, out, keep_html, layout="flow",
         loader=FileSystemLoader(str(TEMPLATES)),
         autoescape=select_autoescape(["html"]),
     )
+    for d in data["duas"]:
+        normalize_dua(d)
     apply_translations(data["duas"], translation_source)
     toc = build_structure(data["duas"])
+    ref_appendix, chapters = [], {}
+    for d in data["duas"]:
+        if isinstance(d.get("reference"), dict):
+            _, more = ref_split(d["reference"], refs_mode, languages)
+            if more and refs_mode != "inline":
+                title = d.get("section") or "References"
+                if title not in chapters:
+                    chapters[title] = {"title": title, "entries": []}
+                    ref_appendix.append(chapters[title])
+                chapters[title]["entries"].append({"id": d["_id"], "num": d["_num"], "ref": more})
     cover = ASSETS / "cover.jpg"
     html = env.get_template("book.html").render(
         meta=data["meta"],
@@ -162,7 +192,11 @@ def build_one(data, languages, grid, style, out, keep_html, layout="flow",
         toc=toc,
         layout=layout,
         chapter_start=chapter_start,
+        refs_mode=refs_mode,
+        wbw_style=wbw_style,
+        ref_appendix=ref_appendix,
         sources=data.get("sources"),
+        credits=data.get("credits"),
         cover_image="../assets/cover.jpg" if (cover.exists() and style == "color") else None,
         about=data.get("about"),
         languages=languages,
@@ -200,9 +234,16 @@ def main():
     ap.add_argument("--chapter-start", choices=["page", "recto"], default="page",
                     help="page (default) = a chapter starts on a new page; "
                          "recto = on the next right-hand page (blank pages are inserted)")
-    ap.add_argument("--translation-source", choices=["auto", "human", "machine"], default="auto",
-                    help="auto (default) = original translation, computer-generated as fallback; "
-                         "human = original only; machine = computer-generated first")
+    ap.add_argument("--translation-source", choices=["human", "auto", "machine"], default="human",
+                    help="human (default) = original translations only, computer-generated ones are kept "
+                         "in the json but not printed; auto = computer-generated as fallback; "
+                         "machine = computer-generated first")
+    ap.add_argument("--references", choices=["inline", "compact", "end"], default="inline",
+                    help="inline (default) = full reference block above every dua; compact = one short line "
+                         "above the dua, grading / comments / links in a References appendix; "
+                         "end = every reference in the appendix at the back of the book")
+    ap.add_argument("--wbw-style", choices=["table", "chips"], default="table",
+                    help="word-by-word as a table (default) or as boxed word cells")
     ap.add_argument("--lang", help="comma-separated translation languages, e.g. en or en,bn "
                                    "(default: the 'languages' list in the data file)")
     ap.add_argument("--keep-html", action="store_true")
@@ -218,7 +259,7 @@ def main():
     for style in styles:
         out = output_path(args.out, style, multiple=len(styles) > 1)
         build_one(data, languages, args.grid, style, out, args.keep_html, args.layout,
-                  args.chapter_start, args.translation_source)
+                  args.chapter_start, args.translation_source, args.references, args.wbw_style)
 
 
 if __name__ == "__main__":

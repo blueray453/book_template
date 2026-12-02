@@ -1,4 +1,589 @@
 {
+ "d001:1:1": {
+  "t": "All praises and thanks"
+ },
+ "d001:1:2": {
+  "t": "(be) to Allah"
+ },
+ "d001:1:3": {
+  "t": "the Lord"
+ },
+ "d001:1:4": {
+  "t": "of the universe"
+ },
+ "d001:2:1": {
+  "t": "The Most Gracious"
+ },
+ "d001:2:2": {
+  "t": "the Most Merciful"
+ },
+ "d001:3:1": {
+  "t": "(The) Master"
+ },
+ "d001:3:2": {
+  "t": "(of the) Day"
+ },
+ "d001:3:3": {
+  "t": "(of the) Judgment"
+ },
+ "d002:1:1": {
+  "t": "Say"
+ },
+ "d002:1:2": {
+  "t": "O Allah"
+ },
+ "d002:1:3": {
+  "t": "Owner"
+ },
+ "d002:1:4": {
+  "t": "(of) the Dominion"
+ },
+ "d002:1:5": {
+  "t": "You give"
+ },
+ "d002:1:6": {
+  "t": "the dominion"
+ },
+ "d002:1:7": {
+  "t": "(to) whom"
+ },
+ "d002:1:8": {
+  "t": "You will"
+ },
+ "d002:1:9": {
+  "t": "and You take away"
+ },
+ "d002:1:10": {
+  "t": "the dominion"
+ },
+ "d002:1:11": {
+  "t": "from whom"
+ },
+ "d002:1:12": {
+  "t": "You will"
+ },
+ "d002:1:13": {
+  "t": "and You honor"
+ },
+ "d002:1:14": {
+  "t": "whom"
+ },
+ "d002:1:15": {
+  "t": "You will"
+ },
+ "d002:1:16": {
+  "t": "and You humiliate"
+ },
+ "d002:1:17": {
+  "t": "whom"
+ },
+ "d002:1:18": {
+  "t": "You will"
+ },
+ "d002:1:19": {
+  "t": "In Your hand"
+ },
+ "d002:1:20": {
+  "t": "(is all) the good"
+ },
+ "d002:1:21": {
+  "t": "Indeed, You"
+ },
+ "d002:1:22": {
+  "t": "(are) on"
+ },
+ "d002:1:23": {
+  "t": "every"
+ },
+ "d002:1:24": {
+  "t": "thing"
+ },
+ "d002:1:25": {
+  "t": "All-Powerful"
+ },
+ "d002:2:1": {
+  "t": "You cause to enter"
+ },
+ "d002:2:2": {
+  "t": "the night"
+ },
+ "d002:2:3": {
+  "t": "in"
+ },
+ "d002:2:4": {
+  "t": "the day"
+ },
+ "d002:2:5": {
+  "t": "and You cause to enter"
+ },
+ "d002:2:6": {
+  "t": "the day"
+ },
+ "d002:2:7": {
+  "t": "in"
+ },
+ "d002:2:8": {
+  "t": "the night"
+ },
+ "d002:2:9": {
+  "t": "and You bring forth"
+ },
+ "d002:2:10": {
+  "t": "the living"
+ },
+ "d002:2:11": {
+  "t": "from"
+ },
+ "d002:2:12": {
+  "t": "the dead"
+ },
+ "d002:2:13": {
+  "t": "and You bring forth"
+ },
+ "d002:2:14": {
+  "t": "the dead"
+ },
+ "d002:2:15": {
+  "t": "from"
+ },
+ "d002:2:16": {
+  "t": "the living"
+ },
+ "d002:2:17": {
+  "t": "and You give provision"
+ },
+ "d002:2:18": {
+  "t": "(to) whom"
+ },
+ "d002:2:19": {
+  "t": "You will"
+ },
+ "d002:2:20": {
+  "t": "without"
+ },
+ "d002:2:21": {
+  "t": "measure"
+ },
+ "d003:1:1": {
+  "t": "(All) the praises and thanks"
+ },
+ "d003:1:2": {
+  "t": "(be) to Allah"
+ },
+ "d003:1:3": {
+  "t": "the One Who"
+ },
+ "d003:1:4": {
+  "t": "created"
+ },
+ "d003:1:5": {
+  "t": "the heavens"
+ },
+ "d003:1:6": {
+  "t": "and the earth"
+ },
+ "d003:1:7": {
+  "t": "and made"
+ },
+ "d003:1:8": {
+  "t": "the darkness[es]"
+ },
+ "d003:1:9": {
+  "t": "and the light"
+ },
+ "d003:1:10": {
+  "t": "Then"
+ },
+ "d003:1:11": {
+  "t": "those who"
+ },
+ "d003:1:12": {
+  "t": "disbelieved"
+ },
+ "d003:1:13": {
+  "t": "in their Lord"
+ },
+ "d003:1:14": {
+  "t": "equate others with Him"
+ },
+ "d004:1:1": {
+  "t": "All the praise"
+ },
+ "d004:1:2": {
+  "t": "(is) for Allah"
+ },
+ "d004:1:3": {
+  "t": "the One Who"
+ },
+ "d004:1:4": {
+  "t": "guided us"
+ },
+ "d004:1:5": {
+  "t": "to this"
+ },
+ "d004:1:6": {
+  "t": "and not"
+ },
+ "d004:1:7": {
+  "t": "we were"
+ },
+ "d004:1:8": {
+  "t": "to receive guidance"
+ },
+ "d004:1:9": {
+  "t": "if not"
+ },
+ "d004:1:10": {
+  "t": "[that]"
+ },
+ "d004:1:11": {
+  "t": "(had) guided us"
+ },
+ "d004:1:12": {
+  "t": "Allah"
+ },
+ "d004:1:13": {
+  "t": "Certainly"
+ },
+ "d004:1:14": {
+  "t": "came"
+ },
+ "d004:1:15": {
+  "t": "Messengers"
+ },
+ "d004:1:16": {
+  "t": "(of) our Lord"
+ },
+ "d004:1:17": {
+  "t": "with the truth"
+ },
+ "d005:1:1": {
+  "t": "All Praise"
+ },
+ "d005:1:2": {
+  "t": "(is) for Allah"
+ },
+ "d005:1:3": {
+  "t": "the One Who"
+ },
+ "d005:1:4": {
+  "t": "has not taken"
+ },
+ "d005:1:5": {
+  "t": "has not taken"
+ },
+ "d005:1:6": {
+  "t": "a son"
+ },
+ "d005:1:7": {
+  "t": "and not"
+ },
+ "d005:1:8": {
+  "t": "is"
+ },
+ "d005:1:9": {
+  "t": "for Him"
+ },
+ "d005:1:10": {
+  "t": "a partner"
+ },
+ "d005:1:11": {
+  "t": "in"
+ },
+ "d005:1:12": {
+  "t": "the dominion"
+ },
+ "d005:1:13": {
+  "t": "and not"
+ },
+ "d005:1:14": {
+  "t": "is"
+ },
+ "d005:1:15": {
+  "t": "for Him"
+ },
+ "d005:1:16": {
+  "t": "any protector"
+ },
+ "d005:1:17": {
+  "t": "out of"
+ },
+ "d005:1:18": {
+  "t": "weakness"
+ },
+ "d006:1:1": {
+  "t": "All Praise"
+ },
+ "d006:1:2": {
+  "t": "(is) for Allah"
+ },
+ "d006:1:3": {
+  "t": "the One Who"
+ },
+ "d006:1:4": {
+  "t": "(has) revealed"
+ },
+ "d006:1:5": {
+  "t": "to"
+ },
+ "d006:1:6": {
+  "t": "His slave"
+ },
+ "d006:1:7": {
+  "t": "the Book"
+ },
+ "d006:1:8": {
+  "t": "and not"
+ },
+ "d006:1:9": {
+  "t": "(has) made"
+ },
+ "d006:1:10": {
+  "t": "in it"
+ },
+ "d006:1:11": {
+  "t": "any crookedness"
+ },
+ "d007:1:1": {
+  "t": "What"
+ },
+ "d007:1:2": {
+  "t": "wills"
+ },
+ "d007:1:3": {
+  "t": "Allah"
+ },
+ "d007:1:4": {
+  "t": "(there is) no"
+ },
+ "d007:1:5": {
+  "t": "power"
+ },
+ "d007:1:6": {
+  "t": "except"
+ },
+ "d007:1:7": {
+  "t": "with Allah"
+ },
+ "d008:1:1": {
+  "t": "All praise (be)"
+ },
+ "d008:1:2": {
+  "t": "to Allah"
+ },
+ "d008:1:3": {
+  "t": "and peace (be)"
+ },
+ "d008:1:4": {
+  "t": "upon"
+ },
+ "d008:1:5": {
+  "t": "His slaves"
+ },
+ "d008:1:6": {
+  "t": "those whom"
+ },
+ "d008:1:7": {
+  "t": "He has chosen"
+ },
+ "d009:1:1": {
+  "t": "All praises"
+ },
+ "d009:1:2": {
+  "t": "(be) to Allah"
+ },
+ "d009:1:3": {
+  "t": "the One to Whom belongs"
+ },
+ "d009:1:4": {
+  "t": "the One to Whom belongs"
+ },
+ "d009:1:5": {
+  "t": "whatever"
+ },
+ "d009:1:6": {
+  "t": "(is) in"
+ },
+ "d009:1:7": {
+  "t": "the heavens"
+ },
+ "d009:1:8": {
+  "t": "and whatever"
+ },
+ "d009:1:9": {
+  "t": "(is) in"
+ },
+ "d009:1:10": {
+  "t": "the earth"
+ },
+ "d009:1:11": {
+  "t": "and for Him"
+ },
+ "d009:1:12": {
+  "t": "(are) all praises"
+ },
+ "d009:1:13": {
+  "t": "in"
+ },
+ "d009:1:14": {
+  "t": "the Hereafter"
+ },
+ "d009:1:15": {
+  "t": "And He"
+ },
+ "d009:1:16": {
+  "t": "(is) the All-Wise"
+ },
+ "d009:1:17": {
+  "t": "the All-Aware"
+ },
+ "d011:1:1": {
+  "t": "He"
+ },
+ "d011:1:2": {
+  "t": "(is) Allah"
+ },
+ "d011:1:3": {
+  "t": "the One Who"
+ },
+ "d011:1:4": {
+  "t": "(there is) no"
+ },
+ "d011:1:5": {
+  "t": "god"
+ },
+ "d011:1:6": {
+  "t": "but"
+ },
+ "d011:1:7": {
+  "t": "He"
+ },
+ "d011:1:8": {
+  "t": "(the) All-Knower"
+ },
+ "d011:1:9": {
+  "t": "(of) the unseen"
+ },
+ "d011:1:10": {
+  "t": "and the witnessed"
+ },
+ "d011:1:11": {
+  "t": "He"
+ },
+ "d011:1:12": {
+  "t": "(is) the Most Gracious"
+ },
+ "d011:1:13": {
+  "t": "the Most Merciful"
+ },
+ "d011:2:1": {
+  "t": "He"
+ },
+ "d011:2:2": {
+  "t": "(is) Allah"
+ },
+ "d011:2:3": {
+  "t": "the One Who"
+ },
+ "d011:2:4": {
+  "t": "(there is) no"
+ },
+ "d011:2:5": {
+  "t": "god"
+ },
+ "d011:2:6": {
+  "t": "but"
+ },
+ "d011:2:7": {
+  "t": "He"
+ },
+ "d011:2:8": {
+  "t": "the Sovereign"
+ },
+ "d011:2:9": {
+  "t": "the Holy One"
+ },
+ "d011:2:10": {
+  "t": "the Giver of Peace"
+ },
+ "d011:2:11": {
+  "t": "the Giver of Security"
+ },
+ "d011:2:12": {
+  "t": "the Guardian"
+ },
+ "d011:2:13": {
+  "t": "the All-Mighty"
+ },
+ "d011:2:14": {
+  "t": "the Irresistible"
+ },
+ "d011:2:15": {
+  "t": "the Supreme"
+ },
+ "d011:2:16": {
+  "t": "Glory (be to)"
+ },
+ "d011:2:17": {
+  "t": "Allah"
+ },
+ "d011:2:18": {
+  "t": "from what"
+ },
+ "d011:2:19": {
+  "t": "they associate (with Him)"
+ },
+ "d011:3:1": {
+  "t": "He"
+ },
+ "d011:3:2": {
+  "t": "(is) Allah"
+ },
+ "d011:3:3": {
+  "t": "the Creator"
+ },
+ "d011:3:4": {
+  "t": "the Inventor"
+ },
+ "d011:3:5": {
+  "t": "the Fashioner"
+ },
+ "d011:3:6": {
+  "t": "For Him"
+ },
+ "d011:3:7": {
+  "t": "(are) the names"
+ },
+ "d011:3:8": {
+  "t": "the beautiful"
+ },
+ "d011:3:9": {
+  "t": "Glorifies"
+ },
+ "d011:3:10": {
+  "t": "Him"
+ },
+ "d011:3:11": {
+  "t": "whatever"
+ },
+ "d011:3:12": {
+  "t": "(is) in"
+ },
+ "d011:3:13": {
+  "t": "the heavens"
+ },
+ "d011:3:14": {
+  "t": "and the earth"
+ },
+ "d011:3:15": {
+  "t": "And He"
+ },
+ "d011:3:16": {
+  "t": "(is) the All-Mighty"
+ },
+ "d011:3:17": {
+  "t": "the All-Wise"
+ },
  "d012:1:1": {
   "t": "Praise is to Allah"
  },
@@ -7514,6 +8099,45 @@
  "d237:1:21": {
   "t": "towards me"
  },
+ "d240:1:1": {
+  "t": "Glory be (to)"
+ },
+ "d240:1:2": {
+  "t": "the One Who"
+ },
+ "d240:1:3": {
+  "t": "(has) subjected"
+ },
+ "d240:1:4": {
+  "t": "to us"
+ },
+ "d240:1:5": {
+  "t": "this"
+ },
+ "d240:1:6": {
+  "t": "and not"
+ },
+ "d240:1:7": {
+  "t": "we were"
+ },
+ "d240:1:8": {
+  "t": "of it"
+ },
+ "d240:1:9": {
+  "t": "capable"
+ },
+ "d240:2:1": {
+  "t": "And indeed, we"
+ },
+ "d240:2:2": {
+  "t": "to"
+ },
+ "d240:2:3": {
+  "t": "our Lord"
+ },
+ "d240:2:4": {
+  "t": "will surely return"
+ },
  "d247:1:1": {
   "t": "Glory be"
  },
@@ -7741,6 +8365,12 @@
  },
  "d250:7:4": {
   "t": "Will not have mercy on us"
+ },
+ "d252:1:1": {
+  "t": "for (the) Countenance"
+ },
+ "d252:1:2": {
+  "t": "(of) Allah"
  },
  "d254:1:1": {
   "t": "হে আল্লাহ!"
