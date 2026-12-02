@@ -71,6 +71,7 @@
 .hidden-strings { string-set: running content(); }
 .hidden-org     { string-set: org content(); }
 
+html, body { margin: 0; padding: 0; }   /* no default 8px body margin */
 html { font: 400 10.5pt/1.6 "BookSerif", "BookBangla", "BookArabic", serif; color: var(--ink); }
 
 /* ==========================================================

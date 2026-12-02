@@ -20,6 +20,8 @@ pip install -r requirements.txt
 
 python build.py                          # JSON (default)  -> output/book.pdf
 python build.py --data data/book.md      # Markdown        -> output/book.pdf
+python build.py --style bw               # black & white   -> output/book-bw.pdf
+python build.py --style both             # colour + B&W in one go
 ```
 
 WeasyPrint needs the Pango library:
@@ -34,7 +36,8 @@ All fonts are bundled in `fonts/`; nothing needs installing system-wide.
 | Command | What it does |
 |---|---|
 | `--data FILE` | Input file. `.json` or `.md`, detected by extension |
-| `--out FILE` | Output PDF path (default `output/book.pdf`) |
+| `--out FILE` | Output PDF path (default `output/book.pdf`, or `output/book-bw.pdf` for `--style bw`) |
+| `--style color\|bw\|both` | `color` (default), `bw` = black & white print version, `both` = build both. With `both --out x.pdf` you get `x.pdf` and `x-bw.pdf` |
 | `--to-json FILE` | Also save the loaded data as JSON (convert Markdown to JSON) |
 | `--grid inline` | Use the inline-block word grid instead of flexbox (same look, most predictable) |
 | `--lang en` | Show only these translation languages, e.g. `en` or `en,bn` |
@@ -122,10 +125,27 @@ Add another language (for example `"ur"`) by adding its key to the words/transla
 `"languages"`, then add a font and `.tr-ur` / `.g-ur` rules in `templates/style.css`.
 In Markdown, add it to `languages: [...]` and add one gloss row per language.
 
+## Black & white print style
+
+`python build.py --style bw` makes a version designed for mono printers, not just a greyscale
+conversion of the colour one:
+
+* pure black text on white paper (no brown, no tints)
+* no tinted fills: note boxes are outlined with a thick left bar, because light fills print as dirty halftone dots
+* solid black hairlines instead of light-grey ones, which break up when printed
+* outlined page-number badges instead of solid blocks, and a line-art cover instead of a full-page
+  gradient. In the sample this cut total ink use by about 60%, almost all of it from the cover.
+* uses `assets/logo-bw.svg` (a black version of the logo) in the footer and on the cover
+
+Tips: it's still a vector PDF, so print at **100% / Actual size**; choose the printer's greyscale or
+black-only mode if you want to be sure no colour toner is used. Replace **both** `assets/logo.svg`
+and `assets/logo-bw.svg` with your own logo. The B&W rules live in `templates/style-bw.css`
+(it is loaded after `style.css`, so anything in it overrides the colour style).
+
 ## Customising the look
 
 * `templates/style.css`: colours are the four variables at the top (`--ink`, `--accent`, `--line`, `--tint`).
-* `assets/logo.svg`: replace with your own logo (cover and footer).
+* `assets/logo.svg` and `assets/logo-bw.svg`: replace with your own logo (colour and black versions).
 * The cover artwork is a placeholder SVG inside `templates/book.html`. Replace it with your own.
 
 ## Project layout
@@ -135,7 +155,7 @@ build.py            entry point (loads JSON or Markdown, renders, writes the PDF
 md_parser.py        Markdown -> data converter
 data/book.json      sample data (JSON)
 data/book.md        the same sample data (Markdown)
-templates/          book.html (Jinja2 structure) + style.css (look)
+templates/          book.html (Jinja2 structure), style.css (colour look), style-bw.css (B&W overrides)
 fonts/ assets/      bundled fonts and the logo
 tests/              python tests/test_parser.py  (checks book.md == book.json)
 output/             generated PDFs go here

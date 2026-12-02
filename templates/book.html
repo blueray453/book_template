@@ -5,19 +5,31 @@
   <title>{{ meta.title }}{% if meta.subtitle %} - {{ meta.subtitle }}{% endif %}</title>
   <meta name="author" content="{{ meta.org }}">
   <link rel="stylesheet" href="style.css">
+  {% if extra_css %}<link rel="stylesheet" href="{{ extra_css }}">{% endif %}
 </head>
 <body>
 
 <!-- ================= COVER ================= -->
 <section class="cover">
+{% if style_name == 'bw' %}
   <svg class="cover-art" viewBox="0 0 210 297" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+    <rect x="9" y="9" width="192" height="279" fill="none" stroke="#000" stroke-width="0.6"/>
+    <rect x="11.5" y="11.5" width="187" height="274" fill="none" stroke="#000" stroke-width="0.25"/>
+    <circle cx="150" cy="170" r="26" fill="none" stroke="#000" stroke-width="0.6"/>
+    <path d="M9 225 C50 207 90 217 125 226 C160 235 185 220 201 214" fill="none" stroke="#000" stroke-width="0.6"/>
+    <path d="M9 248 C55 230 100 255 150 246 C172 242 190 236 201 238" fill="none" stroke="#000" stroke-width="0.6"/>
+    <path d="M9 270 C60 254 110 275 170 264 C185 261 195 260 201 261" fill="none" stroke="#000" stroke-width="0.6"/>
+  </svg>
+  {% else %}
+    <svg class="cover-art" viewBox="0 0 210 297" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
     <circle cx="150" cy="150" r="30" fill="#fbe3d3"/>
     <path d="M0 215 C40 195 80 205 120 215 C160 225 190 205 210 200 L210 297 L0 297 Z" fill="#e8a98c"/>
     <path d="M0 245 C50 225 100 250 150 240 C175 235 195 228 210 230 L210 297 L0 297 Z" fill="#cf8268"/>
     <path d="M0 275 C60 258 110 280 170 268 C190 264 200 262 210 264 L210 297 L0 297 Z" fill="#8c5240"/>
   </svg>
+  {% endif %}
   <div class="cover-text">
-    <img class="cover-logo" src="../assets/logo.svg" alt="">
+    <img class="cover-logo" src="{{ logo }}" alt="">
     <h1>{{ meta.title }}</h1>
     {% if meta.subtitle %}<div class="subtitle">{{ meta.subtitle }}</div>{% endif %}
   </div>
