@@ -1,0 +1,33 @@
+# Python env
+.venv/
+__pycache__/
+*.pyc
+
+# Build outputs (regenerate with build.py)
+output/
+*.pdf
+!dua_book_sample_bw.pdf      # only if you deliberately ship reference PDFs
+duas.json
+duas.jsonl
+duas.csv
+duas.html
+outlines.txt
+test.pdf
+test.html
+
+# Large inputs that a script can fetch
+fonts/
+data/quran/
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Legacy version folders — never re-add
+dua_book_v*/
+dua_book_prototype/
+_old/
+_books/
+*.zip
