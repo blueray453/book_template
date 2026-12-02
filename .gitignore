@@ -24,10 +24,3 @@ data/quran/
 *.swp
 .idea/
 .vscode/
-
-# Legacy version folders — never re-add
-dua_book_v*/
-dua_book_prototype/
-_old/
-_books/
-*.zip
