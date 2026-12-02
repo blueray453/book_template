@@ -67,19 +67,23 @@
       {% for w in line.words %}
       <div class="word">
         <div class="ar" lang="ar">{{ w.ar }}</div>
+        {% if w.en or w.bn %}
         <div class="gloss">
           {% for lang in languages if w[lang] %}
             <span class="g-{{ lang }}">{{ w[lang] }}</span>
           {% endfor %}
         </div>
+        {% endif %}
       </div>
       {% endfor %}
     </div>
+    {% if line.translation %}
     <div class="note">
       {% for lang in languages if line.translation[lang] %}
         <p class="tr-{{ lang }}">{{ line.translation[lang] }}</p>
       {% endfor %}
     </div>
+    {% endif %}
   </div>
   {% endfor %}
 
